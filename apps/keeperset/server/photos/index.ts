@@ -21,7 +21,7 @@ import {
   createEvent, createLargeSample, createSmallSample, galleryDir, importFile, scanGallery, startGalleryWatcher, IMAGE_FORMATS,
 } from "./ingest.ts";
 import {
-  ALL_INTENTS, BUILTIN_LOOKS, HOLD_INTENTS, adjustFromIntents, normalizeAdjust, normalizeExportSettings, normalizePreset, parsePreset,
+  ALL_INTENTS, BUILTIN_LOOKS, HOLD_INTENTS, adjustFromIntents, eventPreset, normalizeAdjust, normalizeExportSettings, normalizePreset,
 } from "./looks.ts";
 import { buildQc } from "./qc.ts";
 import { previewFile } from "./render.ts";
@@ -73,7 +73,7 @@ function detail(db: DB, studioId: string, e: Row): EventDetail {
   const eff = photos.map((p) => p.effectiveDecision);
   const generating = isAnalyzing(e.id);
   return {
-    ...s, photos, groups, preset: parsePreset(e.preset_json),
+    ...s, photos, groups, preset: eventPreset(e.preset_json),
     analysis: { status: generating || e.analysis_status === "running" ? "running" : s.photoCount && s.analyzedCount === s.photoCount ? "done" : s.photoCount ? "idle" : "idle", done: s.analyzedCount, total: s.photoCount, model: modelLabel() },
     counts: {
       keep: eff.filter((d) => d === "keep").length, reject: eff.filter((d) => d === "reject").length,
@@ -345,7 +345,7 @@ export function photosRouter(db: DB): express.Router {
     const ev = ownedEvent(db, req.studioId, p.event_id)!;
     const file = await previewFile(
       { id: p.id, source_key: p.source_key, original_path: p.original_path, adjust: parseJson(p.adjust_json, {}), auto: parseJson(p.auto_json, null) },
-      variant, parsePreset(ev.preset_json),
+      variant, eventPreset(ev.preset_json),
     );
     pipeFile(res, file, "image/jpeg", { "Cache-Control": "private, max-age=60" });
   }));

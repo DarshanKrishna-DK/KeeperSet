@@ -7,7 +7,11 @@ export const DEFAULT_PRESET: EditPreset = {
   clarity: 0, dehaze: 0, fade: 0, vignette: 0, gradeShadowsHue: 210, gradeShadows: 0, gradeHighlightsHue: 40, gradeHighlights: 0, gradeBalance: 0,
 };
 
+/** Every new event starts here: each photo corrected from its own statistics, light noise reduction and output sharpening. */
+export const AUTO_LOOK: EditPreset = { ...DEFAULT_PRESET, name: "Auto (each photo)", autoCorrect: true, noiseReduction: 0.15, sharpening: 0.3 };
+
 export const BUILTIN_LOOKS: EditPreset[] = [
+  AUTO_LOOK,
   DEFAULT_PRESET,
   { ...DEFAULT_PRESET, name: "Clean & bright", autoCorrect: true, exposure: 0.25, contrast: 0.12, highlights: -0.2, shadows: 0.25, vibrance: 0.15, noiseReduction: 0.2, sharpening: 0.35 },
   { ...DEFAULT_PRESET, name: "Warm conference", autoCorrect: true, exposure: 0.15, warmth: 0.35, tint: 0.05, contrast: 0.1, shadows: 0.15, saturation: 0.08, vibrance: 0.2, sharpening: 0.3 },
@@ -51,6 +55,11 @@ export function normalizePreset(x: unknown): EditPreset {
   };
 }
 
+/** An event's Look: the saved one, or the automatic Look when the photographer has not chosen yet. */
+export function eventPreset(json: string | null | undefined): EditPreset {
+  return json ? parsePreset(json) : { ...AUTO_LOOK };
+}
+
 export function parsePreset(json: string | null | undefined): EditPreset {
   if (!json) return { ...DEFAULT_PRESET };
   try {
@@ -64,8 +73,10 @@ export function normalizeAdjust(x: unknown): PhotoAdjust {
   const o = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
   const out: PhotoAdjust = {};
   if (o.exposure !== undefined) out.exposure = clamp(num(o.exposure), -2, 2);
-  if (o.warmth !== undefined) out.warmth = clamp(num(o.warmth), -1, 1);
-  if (o.contrast !== undefined) out.contrast = clamp(num(o.contrast), -1, 1);
+  // the rest are offsets on top of the automatic correction, so they may need to undo it fully
+  for (const k of ["warmth", "tint", "contrast", "highlights", "shadows", "vibrance"] as const) {
+    if (o[k] !== undefined) out[k] = clamp(num(o[k]), -1.5, 1.5);
+  }
   if (o.blackAndWhite) out.blackAndWhite = true;
   if (o.cropScale !== undefined) out.cropScale = clamp(num(o.cropScale, 1), 0.7, 1);
   return out;

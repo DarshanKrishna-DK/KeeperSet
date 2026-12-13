@@ -19,7 +19,9 @@ export const ADVISORY_INTENTS: Intent[] = ["straighten_check", "needs_retouch", 
 
 // Per-photo adjustments layered on top of the event Look (from intents or manual tweaks).
 export interface PhotoAdjust {
-  exposure?: number; warmth?: number; contrast?: number; blackAndWhite?: boolean; cropScale?: number; // cropScale 0.7..1 centered
+  // offsets on top of the automatic per-photo correction and the Look
+  exposure?: number; warmth?: number; tint?: number; contrast?: number; highlights?: number; shadows?: number; vibrance?: number;
+  blackAndWhite?: boolean; cropScale?: number; // cropScale 0.7..1 centered
 }
 export type PlanStatus = "none" | "checkout_pending" | "active" | "past_due" | "canceled";
 // Visible billing badge, driven ONLY by verified Stripe state / webhooks (never by browser redirects).
@@ -65,7 +67,7 @@ export interface Photo {
   intents: Intent[];
   note: string; // free-text intent, e.g. "crop out the exit sign"
   adjust: PhotoAdjust; // derived from actionable intents + manual per-photo tweaks
-  autoCorrection: { exposure: number; warmth: number; contrast?: number; vibrance?: number; shadows?: number; highlights?: number } | null; // per-photo correction from the photo's own statistics
+  autoCorrection: { exposure: number; warmth: number; tint?: number; contrast?: number; vibrance?: number; shadows?: number; highlights?: number } | null; // per-photo correction from the photo's own statistics
   faces?: never; // face search is out of scope for KeeperSet
   exportStatus: ExportStatus | null; // latest export status for this photo, if any
   billed: boolean; // a billable unit exists for this photo's source in this event

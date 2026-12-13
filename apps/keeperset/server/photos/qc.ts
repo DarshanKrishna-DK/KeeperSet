@@ -1,7 +1,7 @@
 import type { QcReport } from "../../shared/contract.ts";
 import type { DB } from "../db.ts";
 import { effectiveEdit } from "./render.ts";
-import { parsePreset } from "./looks.ts";
+import { eventPreset } from "./looks.ts";
 import { getExportSettings } from "./exporter.ts";
 import type { Row } from "./util.ts";
 
@@ -29,7 +29,7 @@ export function buildQc(db: DB, studioId: string, event: Row, studioName: string
   for (const p of keeps) if (p.group_id) (byGroup.get(p.group_id) ?? byGroup.set(p.group_id, []).get(p.group_id)!).push(p);
   for (const g of byGroup.values()) if (g.length > 1) dupPairs.push(...g.map((p) => p.id));
   items.push(item("dupes", "No near-duplicates both kept", dupPairs, "No burst has more than one kept frame.", "{n} kept photos belong to bursts with several keepers.", "warn"));
-  const preset = parsePreset(event.preset_json);
+  const preset = eventPreset(event.preset_json);
   const outliers = keeps.filter((p) => {
     if (p.exposure == null) return false;
     const e = effectiveEdit(preset, JSON.parse(p.adjust_json || "{}"), p.auto_json ? JSON.parse(p.auto_json) : null);

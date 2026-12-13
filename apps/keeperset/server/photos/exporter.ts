@@ -6,7 +6,7 @@ import { EXPORT_FORMATS, UNIT_PRICE_CENTS } from "../../shared/contract.ts";
 import type { ExportBatch, ExportItem, ExportQuote, ExportSettings, ExportStatus, PhotoAdjust } from "../../shared/contract.ts";
 import { recordExportSuccess } from "../billing/ledger.ts";
 import { effectiveEdit, renderEdited } from "./render.ts";
-import { defaultExportSettings, normalizeExportSettings, parsePreset } from "./looks.ts";
+import { defaultExportSettings, eventPreset, normalizeExportSettings } from "./looks.ts";
 import { fsyncWrite, newId, type Row } from "./util.ts";
 
 export const SIMULATED_FAILURE = "Simulated export failure (demo)";
@@ -47,7 +47,7 @@ function outName(db: DB, event: Row, photo: Row, s: ExportSettings, used: Set<st
 
 async function renderExport(db: DB, studioId: string, exp: Row, photo: Row, event: Row, settings: ExportSettings, name: string): Promise<string> {
   if (!fs.existsSync(photo.original_path)) throw new Error("Original file is missing");
-  const preset = parsePreset(event.preset_json);
+  const preset = eventPreset(event.preset_json);
   const e = effectiveEdit(preset, parseJson<PhotoAdjust>(photo.adjust_json, {}), parseJson(photo.auto_json, null));
   let pipe = await renderEdited(photo.original_path, e, settings.longEdge);
   const exif = { IFD0: { ...(settings.artist ? { Artist: settings.artist } : {}), ...(settings.copyright ? { Copyright: settings.copyright } : {}) } };

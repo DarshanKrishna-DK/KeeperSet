@@ -114,30 +114,61 @@ export function LookStep({ ctx }: { ctx: Ctx }) {
   );
 }
 
+const vkey = (x: unknown) => { const t = JSON.stringify(x); let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+const r2 = (x: number) => Math.round(x * 100) / 100;
+type AdjKey = "exposure" | "warmth" | "tint" | "contrast" | "highlights" | "shadows" | "vibrance";
+const PHOTO_FIELDS: [AdjKey, string, number, number, number][] = [
+  ["exposure", "Exposure (stops)", -3, 3, 0.05], ["highlights", "Highlights", -1, 1, 0.02], ["shadows", "Shadows", -1, 1, 0.02],
+  ["contrast", "Contrast", -1, 1, 0.02], ["warmth", "Warmth", -1.5, 1.5, 0.02], ["tint", "Tint (green to magenta)", -1, 1, 0.02], ["vibrance", "Vibrance", -1, 1, 0.02],
+];
+
 export function ReviewStep({ ctx }: { ctx: Ctx }) {
   const { ev } = ctx;
   const keeps = useMemo(() => keepsOf(ev.photos), [ev.photos]);
   const [selId, setSelId] = useState<string | null>(null);
   const [limit, setLimit] = useState(24);
-  const sel = keeps.find((p) => p.id === selId) ?? keeps[0];
+  const idx = Math.max(0, keeps.findIndex((p) => p.id === selId));
+  const sel = keeps[idx];
   const [adj, setAdj] = useState<PhotoAdjust>({});
   const dirty = useRef(false);
   const deb = useDebounced(adj, 450);
-  useEffect(() => { setAdj(sel?.adjust ?? {}); dirty.current = false; }, [sel?.id]); // eslint-disable-line
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => { setAdj(sel?.adjust ?? {}); dirty.current = false; setNote(null); }, [sel?.id]); // eslint-disable-line
   useEffect(() => { if (dirty.current && sel) { dirty.current = false; ctx.patch(sel.id, { adjust: deb }); } }, [deb]); // eslint-disable-line
   const setA = (p: PhotoAdjust) => { dirty.current = true; setAdj((a) => ({ ...a, ...p })); };
+  const go = (d: number) => { const n = keeps[Math.min(keeps.length - 1, Math.max(0, idx + d))]; if (n) { setSelId(n.id); if (idx + d >= limit) setLimit((l) => l + 24); } };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT")) return;
+      if (e.key === "ArrowRight") { e.preventDefault(); go(1); }
+      if (e.key === "ArrowLeft") { e.preventDefault(); go(-1); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   if (keeps.length === 0) return <Empty title="Nothing to review">Kept photos appear here with their edits applied.</Empty>;
-  const tweaked = (p: Photo) => p.intents.some(isActionable) || Object.keys(p.adjust ?? {}).length > 0;
+  const autoOn = ev.preset.autoCorrect;
+  const auto = (autoOn && sel?.autoCorrection) || null;
+  const autoOf = (k: AdjKey) => (auto ? Number((auto as Record<string, number | undefined>)[k] ?? 0) : 0);
+  const touched = (p: Photo) => p.intents.some(isActionable) || Object.keys(p.adjust ?? {}).length > 0;
+  const burst = sel?.groupId ? keeps.filter((p) => p.groupId === sel.groupId && p.id !== sel.id) : [];
+  const applyToBurst = () => {
+    for (const p of burst) ctx.patch(p.id, { adjust: adj });
+    setNote(`Copied to ${burst.length} similar ${burst.length === 1 ? "photo" : "photos"} in this burst.`);
+  };
+  const fmt = (x: number) => (x > 0 ? "+" : "") + x.toFixed(2);
 
   return (
     <div className="grid gap-6 lg:grid-cols-5">
       <div className="lg:col-span-3">
+        {!autoOn && <p className="mb-3 text-sm text-muted">Auto-correct is off for this Look. Turn it on in the Look step to have every photo corrected for you.</p>}
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 xl:grid-cols-5">
           {keeps.slice(0, limit).map((p) => (
             <button key={p.id} onClick={() => setSelId(p.id)} aria-pressed={p.id === sel?.id} className={`relative overflow-hidden rounded-xl border-2 ${p.id === sel?.id ? "border-coral" : "border-white"}`}>
-              <img src={imgUrl(p.id, "thumb")} alt={p.filename} loading="lazy" className="aspect-[4/3] w-full object-cover" />
-              {tweaked(p) && <span className="absolute left-1 top-1 rounded-full bg-coral px-1.5 text-[10px] text-white">edited</span>}
+              <img src={imgUrl(p.id, "edited", vkey([ev.preset, p.adjust]))} alt={`${p.filename}, edited`} loading="lazy" className="aspect-[4/3] w-full object-cover" />
+              {touched(p) && <span className="absolute left-1 top-1 rounded-full bg-coral px-1.5 text-[10px] text-white">adjusted</span>}
             </button>
           ))}
         </div>
@@ -146,16 +177,40 @@ export function ReviewStep({ ctx }: { ctx: Ctx }) {
       {sel && (
         <div className="space-y-4 lg:col-span-2">
           <CompareSlider key={sel.id} id={sel.id} rev={ctx.rev} />
-          <p className="font-mono text-xs text-muted">{sel.filename}</p>
+          <div className="flex items-center justify-between gap-2">
+            <button className="btn btn-ghost btn-sm" disabled={idx === 0} onClick={() => go(-1)}>← Previous</button>
+            <span className="min-w-0 truncate font-mono text-xs text-muted">{idx + 1} of {keeps.length} · {sel.filename}</span>
+            <button className="btn btn-dark btn-sm" disabled={idx === keeps.length - 1} onClick={() => go(1)}>Next →</button>
+          </div>
+          <p className="text-xs text-muted">Use the ← and → keys to move between photos.</p>
           {sel.intents.length > 0 && <p className="text-sm">Intents applied: <b>{sel.intents.map((i) => i.replace(/_/g, " ")).join(", ")}</b>{sel.note && <> · “{sel.note}”</>}</p>}
           <div className="card space-y-3 p-5">
-            <p className="label-mono">This photo only</p>
-            {([["exposure", "Exposure", -2, 2, 0.05], ["warmth", "Warmth", -1, 1, 0.02], ["contrast", "Contrast", -1, 1, 0.02], ["cropScale", "Crop (1 = none)", 0.7, 1, 0.01]] as const).map(([k, l, mn, mx, st]) => (
-              <div key={k}><div className="flex justify-between text-sm"><label htmlFor={`a-${k}`}>{l}</label><span className="font-mono text-xs text-muted">{(adj[k] ?? (k === "cropScale" ? 1 : 0)).toFixed(2)}</span></div>
-                <input id={`a-${k}`} type="range" min={mn} max={mx} step={st} value={adj[k] ?? (k === "cropScale" ? 1 : 0)} onChange={(e) => setA({ [k]: +e.target.value })} /></div>
-            ))}
+            <p className="label-mono">This photo</p>
+            {PHOTO_FIELDS.map(([k, l, mn, mx, st]) => {
+              const a = autoOf(k), mine = adj[k] ?? 0, total = r2(a + mine);
+              return (
+                <div key={k}>
+                  <div className="flex items-baseline justify-between gap-2 text-sm">
+                    <label htmlFor={`a-${k}`}>{l}</label>
+                    <span className="font-mono text-xs text-muted">{fmt(total)}{auto && <> <span className="opacity-70">(auto {fmt(a)}{mine ? `, you ${fmt(mine)}` : ""})</span></>}</span>
+                  </div>
+                  <input id={`a-${k}`} type="range" min={mn} max={mx} step={st} value={total}
+                    onChange={(e) => { const d = r2(+e.target.value - a); setA({ [k]: Math.abs(d) < 0.005 ? undefined : d } as PhotoAdjust); }}
+                    onDoubleClick={() => setA({ [k]: undefined } as PhotoAdjust)} />
+                </div>
+              );
+            })}
+            <div>
+              <div className="flex justify-between text-sm"><label htmlFor="a-crop">Crop (1 = none)</label><span className="font-mono text-xs text-muted">{(adj.cropScale ?? 1).toFixed(2)}</span></div>
+              <input id="a-crop" type="range" min={0.7} max={1} step={0.01} value={adj.cropScale ?? 1} onChange={(e) => setA({ cropScale: +e.target.value })} />
+            </div>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-[#FF5A3C]" checked={!!adj.blackAndWhite} onChange={(e) => setA({ blackAndWhite: e.target.checked })} /> Black &amp; white</label>
-            <button className="btn btn-ghost btn-sm" onClick={() => { setAdj({}); ctx.patch(sel.id, { adjust: {} }); }}>Reset this photo</button>
+            <div className="flex flex-wrap gap-2">
+              <button className="btn btn-ghost btn-sm" onClick={() => { setAdj({}); ctx.patch(sel.id, { adjust: {} }); }}>{auto ? "Back to automatic" : "Reset this photo"}</button>
+              {burst.length > 0 && <button className="btn btn-ghost btn-sm" onClick={applyToBurst}>Apply to {burst.length} similar in this burst</button>}
+            </div>
+            {note && <p role="status" className="text-xs text-muted">{note}</p>}
+            <p className="text-xs text-muted">Double-click a slider to return it to the automatic value.</p>
           </div>
         </div>
       )}

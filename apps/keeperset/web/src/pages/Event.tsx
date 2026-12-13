@@ -12,8 +12,8 @@ import { DeliverStep, ExportStep } from "./Export.tsx";
 const STEPS = ["Cull", "Look", "Review edits", "QC", "Export & bill", "Deliver"];
 const GUIDE: string[] = [
   "Accept my suggestions, then just fix the exceptions. K keep, X reject, H hold.",
-  "Pick a Look, nudge the sliders. Everything re-renders live.",
-  "Check each kept photo before and after. Tweak any one that needs it.",
+  "Every photo is already auto-corrected on its own. Pick a Look for the style; everything re-renders live.",
+  "Every photo is already corrected. Use the arrow keys to check them and adjust only the ones that need it.",
   "Clear the checklist so nothing awkward reaches the client.",
   "You will see the maximum cost first. Failed exports are never billed.",
   "Share a gallery link. Re-downloads are always free.",

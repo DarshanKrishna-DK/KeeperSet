@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { autoCorrection } from "../server/photos/analysis.ts";
 import { effectiveEdit } from "../server/photos/render.ts";
-import { parsePreset } from "../server/photos/looks.ts";
+import { eventPreset, normalizeAdjust, parsePreset } from "../server/photos/looks.ts";
 
 const img = (n: number, px: (i: number) => [number, number, number]) => {
   const d = new Uint8Array(n * 3);
@@ -45,5 +45,20 @@ describe("per-photo auto-correction", () => {
     expect(off.contrast).toBeCloseTo(0.1); expect(off.stops).toBeCloseTo(0);
     const legacy = effectiveEdit({ ...look, autoCorrect: true }, {}, { exposure: 0.3, warmth: 0.1 });
     expect(legacy.contrast).toBeCloseTo(0.1); expect(legacy.stops).toBeCloseTo(0.3);
+  });
+  it("starts every new event on the automatic Look, and keeps a Look the photographer chose", () => {
+    expect(eventPreset(null).autoCorrect).toBe(true);
+    expect(eventPreset(JSON.stringify({ ...parsePreset(null), name: "Mine", autoCorrect: false })).autoCorrect).toBe(false);
+  });
+  it("adds the photographer's per-photo offsets on top of the automatic correction, and can undo it", () => {
+    const auto = { exposure: 0.4, warmth: -0.3, tint: -0.2, contrast: 0.1, vibrance: 0.1, shadows: 0.2, highlights: -0.2 };
+    const look = eventPreset(null);
+    const e = effectiveEdit(look, normalizeAdjust({ exposure: 0.1, highlights: -0.1, tint: 0.2 }), auto);
+    expect(e.stops).toBeCloseTo(0.5);
+    expect(e.highlights).toBeCloseTo(-0.3);
+    expect(e.tint).toBeCloseTo(0);
+    const undo = effectiveEdit(look, normalizeAdjust({ warmth: 0.3, shadows: -0.2 }), auto);
+    expect(undo.warmth).toBeCloseTo(0);
+    expect(undo.shadows).toBeCloseTo(0);
   });
 });
