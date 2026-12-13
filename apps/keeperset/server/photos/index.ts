@@ -13,7 +13,7 @@ import type {
 } from "../../shared/contract.ts";
 import { EXPORT_FORMATS } from "../../shared/contract.ts";
 import { isPlanActive } from "../billing/ledger.ts";
-import { isAnalyzing, modelLabel, queueAnalysis } from "./analysis.ts";
+import { backfillAutoCorrection, isAnalyzing, modelLabel, queueAnalysis, searchPhotos } from "./analysis.ts";
 import {
   createBatch, getBatch, getExportSettings, getItem, quote, runItem, startBatchWorker,
 } from "./exporter.ts";
@@ -99,14 +99,39 @@ export function publicGalleryRouter(db: DB): express.Router {
   const find = (token: string) => db.prepare("SELECT e.*, s.name AS studio_name FROM events e JOIN studios s ON s.id = e.studio_id WHERE e.gallery_token = ?").get(token) as Row | undefined;
   const exportsOf = (eventId: string): Row[] =>
     db.prepare(
-      `SELECT e.id AS export_id, e.output_path, p.filename, p.width, p.height FROM exports e JOIN photos p ON p.id = e.photo_id
+      `SELECT e.id AS export_id, e.output_path, p.id AS photo_id, p.filename, p.width, p.height FROM exports e JOIN photos p ON p.id = e.photo_id
        WHERE p.event_id = ? AND e.status = 'succeeded' AND e.rowid = (SELECT MAX(e2.rowid) FROM exports e2 WHERE e2.photo_id = e.photo_id AND e2.status = 'succeeded') ORDER BY p.filename`,
     ).all(eventId) as Row[];
+  const favPhotos = (eventId: string) => new Set((db.prepare("SELECT photo_id FROM gallery_favorites WHERE event_id = ?").all(eventId) as Row[]).map((x) => x.photo_id as string));
   r.get("/g/:token", wrap((req, res) => {
     const ev = find(String(req.params.token));
     if (!ev) return res.status(404).json({ error: "not_found" });
-    res.json({ eventName: ev.name, studioName: ev.studio_name, photos: exportsOf(ev.id).map((x) => ({ exportId: x.export_id, filename: x.filename, width: x.width, height: x.height })) });
+    const favs = favPhotos(ev.id);
+    const photos = exportsOf(ev.id).map((x) => ({ exportId: x.export_id, filename: x.filename, width: x.width, height: x.height, favorite: favs.has(x.photo_id) }));
+    res.json({ eventName: ev.name, studioName: ev.studio_name, photos, favoriteCount: photos.filter((p) => p.favorite).length });
   }));
+  // Client favourites: idempotent set/unset. The token is the capability; the export must belong to that gallery's event.
+  const favHits = new Map<string, { n: number; reset: number }>();
+  const favAllowed = (token: string) => { // 120 writes per minute per gallery link
+    const now = Date.now();
+    const h = favHits.get(token);
+    if (!h || h.reset < now) { favHits.set(token, { n: 1, reset: now + 60_000 }); if (favHits.size > 5000) for (const [k, v] of favHits) if (v.reset < now) favHits.delete(k); return true; }
+    return ++h.n <= 120;
+  };
+  const setFavorite = (on: boolean): express.RequestHandler => wrap((req, res) => {
+    const token = String(req.params.token);
+    const ev = find(token);
+    if (!ev) return res.status(404).json({ error: "not_found" });
+    if (!favAllowed(token)) return res.status(429).json({ error: "too_many_requests" });
+    const x = exportsOf(ev.id).find((e) => e.export_id === req.params.exportId);
+    if (!x) return res.status(404).json({ error: "not_found" });
+    if (on) db.prepare("INSERT OR IGNORE INTO gallery_favorites (event_id, photo_id, export_id, created_at) VALUES (?, ?, ?, ?)").run(ev.id, x.photo_id, x.export_id, nowIso());
+    else db.prepare("DELETE FROM gallery_favorites WHERE event_id = ? AND photo_id = ?").run(ev.id, x.photo_id);
+    const count = (db.prepare("SELECT COUNT(*) AS n FROM gallery_favorites WHERE event_id = ?").get(ev.id) as Row).n as number;
+    res.json({ exportId: x.export_id, favorite: on, favoriteCount: count });
+  });
+  r.put("/g/:token/favorites/:exportId", setFavorite(true));
+  r.delete("/g/:token/favorites/:exportId", setFavorite(false));
   r.get("/g/:token/photos/:exportId", wrap(async (req, res) => {
     const ev = find(String(req.params.token));
     if (!ev) return res.status(404).json({ error: "not_found" });
@@ -141,6 +166,7 @@ export function photosRouter(db: DB): express.Router {
   // Crash recovery: work that was mid-flight when the process died is shown as failed and can be retried (free until it succeeds).
   db.prepare("UPDATE exports SET status = 'failed', error = 'Interrupted by a server restart; retry' WHERE status IN ('queued','running')").run();
   db.prepare("UPDATE events SET analysis_status = 'idle' WHERE analysis_status = 'running'").run();
+  setTimeout(() => { backfillAutoCorrection(db).then((n) => n && console.log(`auto-correction backfilled for ${n} photos`)).catch(() => {}); }, 5000);
   r.use(publicGalleryRouter(db));
 
   const upload = multer({
@@ -289,6 +315,15 @@ export function photosRouter(db: DB): express.Router {
     });
     res.json(detail(db, req.studioId, ev));
   }));
+  r.get("/events/:id/search", wrap(async (req, res) => {
+    const ev = ownedEvent(db, req.studioId, String(req.params.id));
+    if (!ev) return res.status(404).json({ error: "not_found" });
+    const q = String(req.query.q ?? "").trim().slice(0, 120);
+    if (!q) return res.status(400).json({ error: "empty_query" });
+    const r2 = await searchPhotos(db, ev.id as string, q);
+    if (!r2) return res.status(503).json({ error: "search_unavailable" });
+    res.json({ query: q, matched: r2.matched, hits: r2.hits.slice(0, 100) });
+  }));
   r.post("/events/:id/accept-ai", wrap((req, res) => {
     const ev = ownedEvent(db, req.studioId, String(req.params.id));
     if (!ev) return res.status(404).json({ error: "not_found" });
@@ -351,6 +386,15 @@ export function photosRouter(db: DB): express.Router {
     if (!ev) return res.status(404).json({ error: "not_found" });
     res.json(buildQc(db, req.studioId, ev, studioName(db, req.studioId)));
   }));
+  r.get("/events/:id/favorites", wrap((req, res) => {
+    const ev = ownedEvent(db, req.studioId, String(req.params.id));
+    if (!ev) return res.status(404).json({ error: "not_found" });
+    const rows = db.prepare(
+      `SELECT p.id AS photo_id, p.filename FROM gallery_favorites f JOIN photos p ON p.id = f.photo_id
+       WHERE f.event_id = ? AND EXISTS (SELECT 1 FROM exports e WHERE e.photo_id = p.id AND e.status = 'succeeded') ORDER BY p.filename`,
+    ).all(ev.id) as Row[];
+    res.json({ count: rows.length, photos: rows.map((x) => ({ photoId: x.photo_id, filename: x.filename })) });
+  }));
   r.post("/events/:id/gallery-link", wrap((req, res) => {
     const ev = ownedEvent(db, req.studioId, String(req.params.id));
     if (!ev) return res.status(404).json({ error: "not_found" });
@@ -360,7 +404,8 @@ export function photosRouter(db: DB): express.Router {
       db.prepare("UPDATE events SET gallery_token = ? WHERE id = ? AND gallery_token IS NULL").run(token, ev.id);
       token = (ownedEvent(db, req.studioId, ev.id) as Row).gallery_token;
     }
-    const out: ClientGallery = { token: token!, url: `/g/${token}`, eventId: ev.id, createdAt: nowIso() };
+    const favoriteCount = (db.prepare("SELECT COUNT(*) AS n FROM gallery_favorites WHERE event_id = ?").get(ev.id) as Row).n as number;
+    const out: ClientGallery = { token: token!, url: `/g/${token}`, eventId: ev.id, createdAt: nowIso(), favoriteCount };
     res.json(out);
   }));
 
@@ -409,12 +454,15 @@ export function photosRouter(db: DB): express.Router {
   r.get("/events/:id/delivery.zip", wrap((req, res) => {
     const ev = ownedEvent(db, req.studioId, String(req.params.id));
     if (!ev) return res.status(404).json({ error: "not_found" });
+    const onlyFavs = req.query.favorites === "1";
     const files = (db.prepare(
       `SELECT e.output_path FROM exports e JOIN photos p ON p.id = e.photo_id WHERE p.event_id = ? AND e.status = 'succeeded'
+       ${onlyFavs ? "AND p.id IN (SELECT photo_id FROM gallery_favorites WHERE event_id = p.event_id)" : ""}
        AND e.rowid = (SELECT MAX(e2.rowid) FROM exports e2 WHERE e2.photo_id = e.photo_id AND e2.status = 'succeeded') ORDER BY p.filename`,
     ).all(ev.id) as Row[]).map((x) => x.output_path as string).filter((f) => f && fs.existsSync(f));
     res.setHeader("Content-Type", "application/zip");
-    res.setHeader("Content-Disposition", `attachment; filename="${path.basename(ev.name).replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-") || "delivery"}.zip"`);
+    const zipBase = path.basename(ev.name).replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-") || "delivery";
+    res.setHeader("Content-Disposition", `attachment; filename="${zipBase}${onlyFavs ? "-favourites" : ""}.zip"`);
     const zip = new Zip((err, chunk, final) => {
       if (err) return res.destroy(err);
       res.write(chunk);

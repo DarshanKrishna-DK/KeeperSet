@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Intent, Photo } from "../../../shared/contract.ts";
+import { api } from "../api.ts";
 import { Empty } from "../ui.tsx";
 import { Loupe } from "./Loupe.tsx";
 import { type Ctx, DECISION_LABEL, DECISION_STYLE, IntentChips, Stars, countsOf, effective, imgUrl } from "./eventkit.tsx";
@@ -68,12 +69,18 @@ export function CullStep({ ctx }: { ctx: Ctx }) {
   const [limit, setLimit] = useState(48);
   const [loupe, setLoupe] = useState<{ ids: string[]; start: number } | null>(null);
   const [intentMenu, setIntentMenu] = useState(false);
+  const [query, setQuery] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [searchErr, setSearchErr] = useState<string | null>(null);
   const sentinel = useRef<HTMLDivElement>(null);
   const c = countsOf(ev.photos);
 
   const list = useMemo(() => {
-    const f = ctx.focusIds ? new Set(ctx.focusIds) : null;
-    return ev.photos.filter((p) => (f ? f.has(p.id) : test[filter](p)));
+    if (ctx.focusIds) { // keep the focus order (search results come best match first)
+      const byId = new Map(ev.photos.map((p) => [p.id, p]));
+      return ctx.focusIds.map((id) => byId.get(id)).filter((p): p is (typeof ev.photos)[number] => Boolean(p));
+    }
+    return ev.photos.filter((p) => test[filter](p));
   }, [ev.photos, filter, ctx.focusIds]);
 
   const items: Item[] = useMemo(() => {
@@ -140,13 +147,30 @@ export function CullStep({ ctx }: { ctx: Ctx }) {
         </div>
       </div>
 
+      <form className="mt-4 flex flex-wrap items-center gap-2" role="search" onSubmit={async (e) => {
+        e.preventDefault();
+        const q = query.trim();
+        if (!q) return;
+        setSearching(true); setSearchErr(null);
+        try { const r = await api.search(ev.id, q); ctx.setFocusIds(r.matched, `matching "${r.query}"`); }
+        catch (x) { setSearchErr((x as Error).message.includes("search_unavailable") ? "Search is warming up. Try again in a moment." : "Search failed. Try again."); }
+        finally { setSearching(false); }
+      }}>
+        <label htmlFor="find" className="sr-only">Find photos by describing them</label>
+        <input id="find" className="input max-w-md !rounded-full" value={query} onChange={(e) => setQuery(e.target.value)}
+          placeholder='Find photos: "speaker on stage", "group photo", "QR code"' />
+        <button className="btn btn-dark btn-sm" type="submit" disabled={searching || !query.trim()}>{searching ? "Searching…" : "Find"}</button>
+        <span className="text-xs text-muted">Runs on our server. Photos never leave it.</span>
+        {searchErr && <span role="alert" className="text-xs text-[#c93c3c]">{searchErr}</span>}
+      </form>
+
       <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label="Filters">
         {FILTERS.map(([f, label]) => {
           const n = ev.photos.filter(test[f]).length;
           return <button key={f} aria-pressed={filter === f && !ctx.focusIds} onClick={() => { ctx.setFocusIds(null); setFilter(f); }}
             className={`btn btn-sm ${filter === f && !ctx.focusIds ? "btn-dark" : "btn-ghost"}`}>{label} <span className="opacity-60">{n}</span></button>;
         })}
-        {ctx.focusIds && <button className="btn btn-sm bg-coral-soft text-coral-dark" onClick={() => ctx.setFocusIds(null)}>Showing {ctx.focusIds.length} {ctx.focusIds.length === 1 ? "photo" : "photos"} from QC · clear ✕</button>}
+        {ctx.focusIds && <button className="btn btn-sm bg-coral-soft text-coral-dark" onClick={() => ctx.setFocusIds(null)}>Showing {ctx.focusIds.length} {ctx.focusIds.length === 1 ? "photo" : "photos"} {ctx.focusLabel?.startsWith("matching") ? ctx.focusLabel : "from QC"} · clear ✕</button>}
       </div>
 
       {sel.size > 0 && (

@@ -65,7 +65,7 @@ export interface Photo {
   intents: Intent[];
   note: string; // free-text intent, e.g. "crop out the exit sign"
   adjust: PhotoAdjust; // derived from actionable intents + manual per-photo tweaks
-  autoCorrection: { exposure: number; warmth: number } | null; // per-photo auto exposure/WB computed by analysis
+  autoCorrection: { exposure: number; warmth: number; contrast?: number; vibrance?: number; shadows?: number; highlights?: number } | null; // per-photo correction from the photo's own statistics
   faces?: never; // face search is out of scope for KeeperSet
   exportStatus: ExportStatus | null; // latest export status for this photo, if any
   billed: boolean; // a billable unit exists for this photo's source in this event
@@ -81,7 +81,7 @@ export interface PhotoGroup {
 // The studio's "Look": the edit settings the photographer controls for the whole event.
 export interface EditPreset {
   name: string; // e.g. "Clean & bright", "Warm conference", "Mono documentary", or user-named
-  autoCorrect: boolean; // apply per-photo auto exposure + white balance (gray-world) before the Look
+  autoCorrect: boolean; // apply per-photo exposure, white balance, contrast, vibrance and highlight/shadow recovery before the Look
   exposure: number; // stops, -2..2
   warmth: number; // -1..1 white balance temperature
   tint: number; // -1..1 green/magenta
@@ -94,6 +94,16 @@ export interface EditPreset {
   sharpening: number; // 0..1 (output sharpening, unsharp mask)
   blackAndWhite: boolean;
   straighten: number; // degrees -5..5 applied to all (rarely used)
+  // Pro finishing: older saved Looks omit these and get 0
+  clarity: number; // -1..1 local midtone contrast (texture and punch without crunching skies)
+  dehaze: number; // 0..1 cuts haze and stage smoke: black point, contrast, colour
+  fade: number; // 0..1 matte film look: lifts the blacks
+  vignette: number; // 0..1 darkens the corners to pull the eye to the subject
+  gradeShadowsHue: number; // 0..360 colour grading: hue pushed into the shadows (e.g. 190 teal)
+  gradeShadows: number; // 0..1 amount
+  gradeHighlightsHue: number; // 0..360 hue pushed into the highlights (e.g. 35 warm orange)
+  gradeHighlights: number; // 0..1 amount
+  gradeBalance: number; // -1..1 moves the shadow/highlight split point
 }
 // Built-in Looks are defined in server/photos and served via GET /api/looks.
 
@@ -130,6 +140,20 @@ export interface ClientGallery {
   url: string; // /g/:token (public, read-only, shows ONLY successfully exported photos of the event)
   eventId: string;
   createdAt: string;
+  favoriteCount?: number; // client favourites (proofing picks) so far
+}
+
+// GET /api/g/:token body (public). favorite = the client tapped the heart on this photo.
+export interface PublicGallery {
+  eventName: string;
+  studioName: string;
+  photos: { exportId: string; filename: string; width: number; height: number; favorite: boolean }[];
+  favoriteCount: number;
+}
+
+export interface EventFavorites {
+  count: number;
+  photos: { photoId: string; filename: string }[];
 }
 
 export interface EventDetail extends EventSummary {
@@ -224,6 +248,7 @@ export const INVOICE_THRESHOLD_CENTS = 1000;
 // POST   /api/events/:id/analyze                  -> EventDetail       (idempotent, async; poll GET)
 // PATCH  /api/photos/:id  {decision?: Decision|null, rating?, intents?: Intent[], note?, adjust?} -> Photo
 // POST   /api/events/:id/bulk  {photoIds, decision?, rating?, addIntents?, removeIntents?} -> EventDetail
+// GET    /api/events/:id/search?q=text            -> { query, matched: photoId[], hits: {photoId, score}[] }  (local CLIP text search; 503 when unavailable)
 // POST   /api/events/:id/accept-ai                -> EventDetail   (one click: every undecided photo takes the AI suggestion)
 // GET    /api/looks                               -> EditPreset[]  (built-in Looks + studio-saved Looks)
 // POST   /api/looks  EditPreset                    -> EditPreset[]  (save a named Look for the studio)
@@ -232,6 +257,11 @@ export const INVOICE_THRESHOLD_CENTS = 1000;
 // GET    /api/events/:id/qc                       -> QcReport
 // POST   /api/events/:id/gallery-link             -> ClientGallery (idempotent)
 // GET    /api/g/:token                            -> { eventName, studioName, photos: {exportId, filename, width, height}[] } (public, no cookie needed)
+//          (each photo also carries favorite: boolean; the body has favoriteCount)
+// PUT    /api/g/:token/favorites/:exportId        -> { exportId, favorite: true, favoriteCount } (public, idempotent; 404 if the export is not in this gallery; 429 if too fast)
+// DELETE /api/g/:token/favorites/:exportId        -> { exportId, favorite: false, favoriteCount } (public, idempotent)
+// GET    /api/events/:id/favorites                -> EventFavorites (client picks that have a delivered export)
+// GET    /api/events/:id/delivery.zip?favorites=1 -> zip of only the client favourites (free)
 // GET    /api/g/:token/photos/:exportId?size=web|full -> image/jpeg (web size carries proofWatermark if set)
 // POST   /api/groups/:id/keep-all                 -> EventDetail
 // GET    /api/photos/:id/image?variant=thumb|original|edited  -> image/jpeg (edited applies event preset)

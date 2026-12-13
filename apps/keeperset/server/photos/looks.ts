@@ -4,13 +4,21 @@ import { clamp, num } from "./util.ts";
 export const DEFAULT_PRESET: EditPreset = {
   name: "Original", autoCorrect: false, exposure: 0, warmth: 0, tint: 0, contrast: 0, highlights: 0, shadows: 0,
   saturation: 0, vibrance: 0, noiseReduction: 0, sharpening: 0, blackAndWhite: false, straighten: 0,
+  clarity: 0, dehaze: 0, fade: 0, vignette: 0, gradeShadowsHue: 210, gradeShadows: 0, gradeHighlightsHue: 40, gradeHighlights: 0, gradeBalance: 0,
 };
 
 export const BUILTIN_LOOKS: EditPreset[] = [
   DEFAULT_PRESET,
   { ...DEFAULT_PRESET, name: "Clean & bright", autoCorrect: true, exposure: 0.25, contrast: 0.12, highlights: -0.2, shadows: 0.25, vibrance: 0.15, noiseReduction: 0.2, sharpening: 0.35 },
   { ...DEFAULT_PRESET, name: "Warm conference", autoCorrect: true, exposure: 0.15, warmth: 0.35, tint: 0.05, contrast: 0.1, shadows: 0.15, saturation: 0.08, vibrance: 0.2, sharpening: 0.3 },
-  { ...DEFAULT_PRESET, name: "Mono documentary", autoCorrect: true, contrast: 0.35, highlights: -0.1, shadows: 0.1, sharpening: 0.4, blackAndWhite: true },
+  { ...DEFAULT_PRESET, name: "Mono documentary", autoCorrect: true, contrast: 0.35, highlights: -0.1, shadows: 0.1, sharpening: 0.4, blackAndWhite: true, clarity: 0.25, vignette: 0.2 },
+  // Event-specific: dark venues lit by coloured stage LEDs and haze
+  { ...DEFAULT_PRESET, name: "Stage light rescue", autoCorrect: true, exposure: 0.3, highlights: -0.45, shadows: 0.35, saturation: -0.15, noiseReduction: 0.35, sharpening: 0.3, clarity: 0.15, dehaze: 0.3 },
+  { ...DEFAULT_PRESET, name: "Crisp corporate", autoCorrect: true, exposure: 0.15, contrast: 0.15, highlights: -0.25, shadows: 0.2, vibrance: 0.1, noiseReduction: 0.15, sharpening: 0.4, clarity: 0.3, dehaze: 0.15 },
+  { ...DEFAULT_PRESET, name: "Cinematic teal and orange", autoCorrect: true, contrast: 0.2, highlights: -0.15, saturation: -0.05, vibrance: 0.15, sharpening: 0.3, clarity: 0.2, fade: 0.08, vignette: 0.25, gradeShadowsHue: 190, gradeShadows: 0.35, gradeHighlightsHue: 32, gradeHighlights: 0.3 },
+  { ...DEFAULT_PRESET, name: "Film warm fade", autoCorrect: true, warmth: 0.2, contrast: -0.05, saturation: -0.1, sharpening: 0.2, fade: 0.35, vignette: 0.15, gradeShadowsHue: 28, gradeShadows: 0.15, gradeHighlightsHue: 45, gradeHighlights: 0.2 },
+  { ...DEFAULT_PRESET, name: "Airy pastel wedding", autoCorrect: true, exposure: 0.35, warmth: 0.1, contrast: -0.15, highlights: -0.15, shadows: 0.35, saturation: -0.1, vibrance: 0.1, sharpening: 0.2, fade: 0.2, gradeHighlightsHue: 30, gradeHighlights: 0.1 },
+  { ...DEFAULT_PRESET, name: "Moody low key", exposure: -0.2, contrast: 0.3, highlights: -0.3, shadows: -0.1, saturation: -0.2, sharpening: 0.3, clarity: 0.15, vignette: 0.4, gradeShadowsHue: 220, gradeShadows: 0.2 },
 ];
 
 export function normalizePreset(x: unknown): EditPreset {
@@ -31,6 +39,15 @@ export function normalizePreset(x: unknown): EditPreset {
     sharpening: clamp(num(o.sharpening), 0, 1),
     blackAndWhite: Boolean(o.blackAndWhite),
     straighten: clamp(num(o.straighten), -5, 5),
+    clarity: clamp(num(o.clarity), -1, 1),
+    dehaze: clamp(num(o.dehaze), 0, 1),
+    fade: clamp(num(o.fade), 0, 1),
+    vignette: clamp(num(o.vignette), 0, 1),
+    gradeShadowsHue: ((num(o.gradeShadowsHue, d.gradeShadowsHue) % 360) + 360) % 360,
+    gradeShadows: clamp(num(o.gradeShadows), 0, 1),
+    gradeHighlightsHue: ((num(o.gradeHighlightsHue, d.gradeHighlightsHue) % 360) + 360) % 360,
+    gradeHighlights: clamp(num(o.gradeHighlights), 0, 1),
+    gradeBalance: clamp(num(o.gradeBalance), -1, 1),
   };
 }
 

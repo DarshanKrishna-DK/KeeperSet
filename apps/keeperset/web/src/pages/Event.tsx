@@ -80,6 +80,7 @@ export function EventPage({ id }: { id: string }) {
       reload: load,
       go: (s: number) => { setStep(s); window.scrollTo(0, 0); },
       focusIds: focus?.ids ?? null,
+      focusLabel: focus?.label ?? null,
       setFocusIds: (ids: string[] | null, label?: string) => setFocus(ids ? { ids, label } : null),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

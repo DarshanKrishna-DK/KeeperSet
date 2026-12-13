@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ClientGallery, ExportBatch, ExportQuote } from "../../../shared/contract.ts";
+import type { ClientGallery, EventFavorites, ExportBatch, ExportQuote } from "../../../shared/contract.ts";
 import { ApiError, api, errMsg, money } from "../api.ts";
 import { Link } from "../router.tsx";
 import { Empty, ErrorBox, Mascot, Spinner, usePoll } from "../ui.tsx";
@@ -122,6 +122,10 @@ export function DeliverStep({ ctx }: { ctx: Ctx }) {
   const [copied, setCopied] = useState(false);
   const [ready, setReady] = useState<boolean | null>(null);
   useEffect(() => { api.qc(id).then((q) => setReady(q.readyToDeliver)).catch(() => setReady(null)); }, [id]);
+  const [favs, setFavs] = useState<EventFavorites | null>(null);
+  const [onlyPicks, setOnlyPicks] = useState(false);
+  const refreshFavs = () => { api.favorites(id).then(setFavs).catch(() => setFavs(null)); };
+  useEffect(() => { refreshFavs(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   const make = async () => { try { setG(await api.galleryLink(id)); setErr(null); } catch (x) { setErr(errMsg(x)); } };
   const full = g ? new URL(g.url, location.origin).toString() : "";
   const copy = async () => { try { await navigator.clipboard.writeText(full); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { setErr("Copy failed. Select the link and copy it manually."); } };
@@ -141,6 +145,27 @@ export function DeliverStep({ ctx }: { ctx: Ctx }) {
         </div>
       )}
       <p className="mt-5 text-sm text-muted">Downloads and re-downloads are free and never billed. <a className="text-blue underline" href={`/api/events/${id}/delivery.zip`}>Download all (ZIP)</a></p>
+      <div className="mt-5 rounded-2xl border border-line p-4 text-left">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="font-semibold" role="status">Client favourites: {favs ? favs.count : 0}</p>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={refreshFavs}>Refresh</button>
+        </div>
+        {favs && favs.count > 0 ? (
+          <>
+            <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
+              <label className="flex items-center gap-2"><input type="checkbox" checked={onlyPicks} onChange={(e) => setOnlyPicks(e.target.checked)} /> Show only picks</label>
+              <a className="text-blue underline" href={`/api/events/${id}/delivery.zip?favorites=1`}>Download favourites (ZIP)</a>
+            </div>
+            {onlyPicks && (
+              <ul className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">
+                {favs.photos.map((p) => (
+                  <li key={p.photoId}><img src={`/api/photos/${p.photoId}/image?variant=thumb`} alt={p.filename} loading="lazy" className="aspect-square w-full rounded-xl object-cover" /></li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : <p className="mt-1 text-sm text-muted">When your client taps the heart on photos in the gallery, their picks show up here.</p>}
+      </div>
     </div>
   );
 }

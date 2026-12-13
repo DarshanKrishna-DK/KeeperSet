@@ -167,6 +167,16 @@ CREATE TABLE IF NOT EXISTS invoices (
   updated_at TEXT NOT NULL
 );
 
+-- Client favourites (proofing picks), set from the public gallery. The gallery token is the capability.
+-- Keyed by photo so a pick survives a re-export; export_id is the export the client tapped.
+CREATE TABLE IF NOT EXISTS gallery_favorites (
+  event_id TEXT NOT NULL REFERENCES events(id),
+  photo_id TEXT NOT NULL REFERENCES photos(id),
+  export_id TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (event_id, photo_id)
+);
+
 CREATE TABLE IF NOT EXISTS webhook_events (
   id TEXT PRIMARY KEY,                 -- Stripe event id (dedupe)
   type TEXT NOT NULL,

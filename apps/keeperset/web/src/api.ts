@@ -1,5 +1,5 @@
 import type {
-  BillingSummary, ClientGallery, Decision, EditPreset, ExportSettings, Intent, PhotoAdjust, QcReport, EventDetail, EventSummary, ExportBatch, ExportItem, ExportQuote, Photo, Studio,
+  BillingSummary, ClientGallery, Decision, EditPreset, ExportSettings, Intent, PhotoAdjust, QcReport, EventDetail, EventSummary, ExportBatch, ExportItem, ExportQuote, Photo, Studio, PublicGallery, EventFavorites,
 } from "../../shared/contract.ts";
 
 export class ApiError extends Error {
@@ -52,6 +52,7 @@ export const api = {
     req<Photo>("PATCH", `/api/photos/${photoId}`, patch),
   bulk: (eventId: string, body: { photoIds: string[]; decision?: Decision | null; rating?: number; addIntents?: Intent[]; removeIntents?: Intent[] }) =>
     req<EventDetail>("POST", `/api/events/${eventId}/bulk`, body),
+  search: (eventId: string, q: string) => req<{ query: string; matched: string[]; hits: { photoId: string; score: number }[] }>("GET", `/api/events/${eventId}/search?q=${encodeURIComponent(q)}`),
   acceptAi: (eventId: string) => req<EventDetail>("POST", `/api/events/${eventId}/accept-ai`, {}),
   looks: () => req<EditPreset[]>("GET", "/api/looks"),
   saveLook: (p: EditPreset) => req<EditPreset[]>("POST", "/api/looks", p),
@@ -59,8 +60,10 @@ export const api = {
   saveExportSettings: (id: string, s: ExportSettings) => req<ExportSettings>("PUT", `/api/events/${id}/export-settings`, s),
   qc: (id: string) => req<QcReport>("GET", `/api/events/${id}/qc`),
   galleryLink: (id: string) => req<ClientGallery>("POST", `/api/events/${id}/gallery-link`, {}),
-  publicGallery: (token: string) =>
-    req<{ eventName: string; studioName: string; photos: { exportId: string; filename: string; width: number; height: number }[] }>("GET", `/api/g/${token}`),
+  publicGallery: (token: string) => req<PublicGallery>("GET", `/api/g/${token}`),
+  setFavorite: (token: string, exportId: string, on: boolean) =>
+    req<{ exportId: string; favorite: boolean; favoriteCount: number }>(on ? "PUT" : "DELETE", `/api/g/${token}/favorites/${exportId}`),
+  favorites: (eventId: string) => req<EventFavorites>("GET", `/api/events/${eventId}/favorites`),
   keepAll: (groupId: string) => req<EventDetail>("POST", `/api/groups/${groupId}/keep-all`, {}),
   setPreset: (id: string, p: EditPreset) => req<EditPreset>("PUT", `/api/events/${id}/preset`, p),
   quote: (id: string) => req<ExportQuote>("GET", `/api/events/${id}/export-quote`),

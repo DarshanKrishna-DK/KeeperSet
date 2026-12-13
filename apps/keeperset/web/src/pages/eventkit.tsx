@@ -47,6 +47,7 @@ export interface Ctx {
   reload: () => Promise<void>;
   go: (step: number) => void;
   focusIds: string[] | null;
+  focusLabel: string | null;
   setFocusIds: (ids: string[] | null, label?: string) => void;
 }
 

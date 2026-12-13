@@ -25,6 +25,8 @@ type Field = [keyof EditPreset, string, number, number, number];
 const GROUPS: { title: string; fields: Field[] }[] = [
   { title: "Light", fields: [["exposure", "Exposure (stops)", -2, 2, 0.05], ["highlights", "Highlights", -1, 1, 0.02], ["shadows", "Shadows", -1, 1, 0.02], ["contrast", "Contrast", -1, 1, 0.02]] },
   { title: "Colour", fields: [["warmth", "Warmth", -1, 1, 0.02], ["tint", "Tint", -1, 1, 0.02], ["saturation", "Saturation", -1, 1, 0.02], ["vibrance", "Vibrance", -1, 1, 0.02]] },
+  { title: "Presence", fields: [["clarity", "Clarity", -1, 1, 0.02], ["dehaze", "Dehaze (stage smoke, haze)", 0, 1, 0.02], ["fade", "Fade (matte blacks)", 0, 1, 0.02], ["vignette", "Vignette", 0, 1, 0.02]] },
+  { title: "Colour grading", fields: [["gradeShadowsHue", "Shadows hue (°)", 0, 360, 1], ["gradeShadows", "Shadows tint", 0, 1, 0.02], ["gradeHighlightsHue", "Highlights hue (°)", 0, 360, 1], ["gradeHighlights", "Highlights tint", 0, 1, 0.02], ["gradeBalance", "Balance", -1, 1, 0.02]] },
   { title: "Detail", fields: [["noiseReduction", "Noise reduction", 0, 1, 0.02], ["sharpening", "Sharpening", 0, 1, 0.02], ["straighten", "Straighten (°)", -5, 5, 0.1]] },
 ];
 
@@ -85,7 +87,7 @@ export function LookStep({ ctx }: { ctx: Ctx }) {
               looks.map((l) => <button key={l.name} aria-pressed={draft.name === l.name} onClick={() => { dirty.current = true; setDraft({ ...l }); }} className={`btn btn-sm ${draft.name === l.name ? "btn-dark" : "btn-ghost"}`}>{l.name}</button>)}
           </div>
           <div className="mt-4 flex flex-wrap gap-4 text-sm">
-            <label className="flex items-center gap-2"><input type="checkbox" className="h-4 w-4 accent-[#FF5A3C]" checked={draft.autoCorrect} onChange={(e) => set({ autoCorrect: e.target.checked })} /> Auto-correct exposure and white balance</label>
+            <label className="flex items-center gap-2"><input type="checkbox" className="h-4 w-4 accent-[#FF5A3C]" checked={draft.autoCorrect} onChange={(e) => set({ autoCorrect: e.target.checked })} /> Auto-correct each photo: exposure, white balance, contrast, colour, highlights and shadows</label>
             <label className="flex items-center gap-2"><input type="checkbox" className="h-4 w-4 accent-[#FF5A3C]" checked={draft.blackAndWhite} onChange={(e) => set({ blackAndWhite: e.target.checked })} /> Black &amp; white</label>
           </div>
         </div>

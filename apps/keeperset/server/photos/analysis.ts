@@ -72,6 +72,66 @@ async function embed(rgb: Buffer, w: number, h: number): Promise<Float32Array | 
   return p;
 }
 
+// ---------- describe-to-find search (CLIP text encoder, same model, runs on our server) ----------
+type TextState = { promise?: Promise<void>; tokenizer?: any; model?: any; status: "idle" | "loading" | "ready" | "failed" };
+const ts: TextState = { status: "idle" };
+export const searchModelStatus = () => ts.status;
+
+function loadTextModel(): Promise<void> {
+  if (ts.promise) return ts.promise;
+  ts.status = "loading";
+  ts.promise = (async () => {
+    try {
+      const tf: any = await import("@huggingface/transformers");
+      tf.env.cacheDir = MODELS_DIR;
+      ts.tokenizer = await tf.AutoTokenizer.from_pretrained(MODEL_ID);
+      ts.model = await tf.CLIPTextModelWithProjection.from_pretrained(MODEL_ID, { dtype: "q8" });
+      ts.status = "ready";
+    } catch (err) {
+      ts.status = "failed";
+      ts.promise = undefined; // allow a retry on the next search
+      console.error("[photos] CLIP text model failed to load:", (err as Error).message);
+    }
+  })();
+  return ts.promise;
+}
+
+async function embedText(q: string): Promise<Float32Array | null> {
+  await loadTextModel();
+  if (ts.status !== "ready") return null;
+  const inputs = ts.tokenizer([`a photo of ${q}`], { padding: true, truncation: true });
+  const { text_embeds } = await ts.model(inputs);
+  const v = Float32Array.from(text_embeds.data as ArrayLike<number>);
+  let n = 0;
+  for (const x of v) n += x * x;
+  n = Math.sqrt(n) || 1;
+  for (let i = 0; i < v.length; i++) v[i] /= n;
+  return v;
+}
+
+export type SearchHit = { photoId: string; score: number };
+/**
+ * Ranks an event's photos by how well they match a plain-language description.
+ * Returns null when search is unavailable (model off or no photo embeddings yet).
+ * "matched" keeps the clear winners: within 0.035 of the best score and above the event median, at most 40.
+ */
+export async function searchPhotos(db: DB, eventId: string, query: string): Promise<{ hits: SearchHit[]; matched: string[] } | null> {
+  if (!modelEnabled()) return null;
+  const rows = db.prepare("SELECT id, source_key FROM photos WHERE event_id = ?").all(eventId) as Row[];
+  const embs = rows.map((r) => [r.id as string, readEmbedding(r.source_key as string)] as const).filter((x): x is readonly [string, Float32Array] => x[1] !== null);
+  if (!embs.length) return null;
+  const t = await embedText(query);
+  if (!t) return null;
+  const hits = embs.map(([id, e]) => {
+    let s = 0;
+    for (let i = 0; i < e.length; i++) s += e[i] * t[i];
+    return { photoId: id, score: Math.round(s * 10000) / 10000 };
+  }).sort((a, b) => b.score - a.score);
+  const best = hits[0].score, med = hits[hits.length >> 1].score;
+  const matched = hits.filter((h) => h.score >= best - 0.035 && h.score > med + 0.01).slice(0, 40).map((h) => h.photoId);
+  return { hits, matched: matched.length ? matched : hits.slice(0, 1).map((h) => h.photoId) };
+}
+
 const embedFile = (sourceKey: string) => path.join(EMBED_DIR, `${sourceKey}.f32`);
 function readEmbedding(sourceKey: string): Float32Array | null {
   try {
@@ -97,8 +157,46 @@ export async function captureTime(file: string): Promise<number | null> {
   }
 }
 
+export type AutoCorrection = { exposure: number; warmth: number; contrast: number; vibrance: number; shadows: number; highlights: number };
+
+const r2 = (x: number) => Math.round(x * 100) / 100;
+
+/**
+ * Per-photo correction from the photo's own statistics, applied before the studio's Look:
+ * - exposure: lift or lower mean brightness toward a balanced 0.45 (in stops)
+ * - warmth: grey-world white balance, cancels orange or blue casts
+ * - contrast: flat or hazy frames (low tonal spread) get more contrast, harsh frames get a little less
+ * - vibrance: dull, low-chroma frames get muted colours lifted (vibrance protects skin and already saturated colours)
+ * - highlights / shadows: recover clipped skies and windows, open up crushed shadows
+ * Contrast is estimated after the exposure fix, so a dark photo is not double corrected; clipping uses the original pixels.
+ */
+export function autoCorrection(data: Buffer | Uint8Array, n: number, exposure: number, mr: number, mb: number): AutoCorrection {
+  const stops = clamp(Math.log2(0.45 / Math.max(exposure, 0.03)) * 0.8, -1.5, 1.5);
+  const gain = Math.pow(2, stops);
+  let s = 0, s2 = 0, chroma = 0, hi = 0, lo = 0;
+  for (let i = 0, o = 0; i < n; i++, o += 3) {
+    const r = data[o], g = data[o + 1], b = data[o + 2];
+    const y0 = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    const y = Math.min(1, y0 * gain); // tonal spread is judged after the exposure fix
+    s += y; s2 += y * y;
+    chroma += (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
+    if (y0 > 0.97) hi++; // clipping is judged on the original pixels: lowering exposure does not bring detail back
+    if (y0 < 0.04) lo++;
+  }
+  const mean = s / n, sd = Math.sqrt(Math.max(0, s2 / n - mean * mean));
+  const mc = chroma / n, hiF = hi / n, loF = lo / n;
+  return {
+    exposure: r2(stops),
+    warmth: r2(clamp(((mb - mr) / Math.max(mr + mb, 1)) * 4, -1, 1) * 0.8),
+    contrast: r2(clamp(((0.21 - sd) / 0.21) * 0.6, -0.25, 0.4)),
+    vibrance: r2(clamp(((0.2 - mc) / 0.2) * 0.5, -0.2, 0.35)),
+    highlights: r2(-clamp((hiF - 0.01) * 10, 0, 0.6)),
+    shadows: r2(clamp((loF - 0.02) * 8, 0, 0.5)),
+  };
+}
+
 export interface Features {
-  dhash: string; sharpness: number; exposure: number; auto: { exposure: number; warmth: number }; capturedAt: number | null;
+  dhash: string; sharpness: number; exposure: number; auto: AutoCorrection; capturedAt: number | null;
 }
 
 export async function computeFeatures(file: string, sourceKey: string): Promise<Features> {
@@ -140,10 +238,7 @@ export async function computeFeatures(file: string, sourceKey: string): Promise<
   }
   const dhash = bits.toString(16).padStart(16, "0");
   const mr = sr / n, mb = sb / n;
-  const auto = {
-    exposure: Math.round(clamp(Math.log2(0.45 / Math.max(exposure, 0.03)) * 0.8, -1.5, 1.5) * 100) / 100,
-    warmth: Math.round(clamp(((mb - mr) / Math.max(mr + mb, 1)) * 4, -1, 1) * 0.8 * 100) / 100,
-  };
+  const auto = autoCorrection(data, n, exposure, mr, mb);
   // CLIP embedding
   if (ms.status === "ready" && !fs.existsSync(embedFile(sourceKey))) {
     const v = await embed(data, w, h);
@@ -329,3 +424,25 @@ export async function waitForAnalysis(db: DB, eventId: string, timeoutMs = 12000
 }
 
 export { adjustFromIntents };
+
+/** Photos analysed before per-photo contrast/colour/clipping existed get those values filled in, in the background. */
+export async function backfillAutoCorrection(db: DB): Promise<number> {
+  const rows = db.prepare("SELECT id, original_path FROM photos WHERE auto_json IS NOT NULL AND auto_json NOT LIKE '%contrast%'").all() as Row[];
+  const upd = db.prepare("UPDATE photos SET auto_json = ? WHERE id = ?");
+  let done = 0;
+  for (const r of rows) {
+    try {
+      if (!fs.existsSync(r.original_path as string)) continue;
+      const { data, info } = await sharp(r.original_path as string, { failOn: "none" })
+        .rotate().resize({ width: 512 }).removeAlpha().toColourspace("srgb").raw().toBuffer({ resolveWithObject: true });
+      const n = info.width * info.height;
+      let sr = 0, sg = 0, sb = 0;
+      for (let o = 0; o < n * 3; o += 3) { sr += data[o]; sg += data[o + 1]; sb += data[o + 2]; }
+      const exposure = (0.299 * sr + 0.587 * sg + 0.114 * sb) / n / 255;
+      upd.run(JSON.stringify(autoCorrection(data, n, exposure, sr / n, sb / n)), r.id as string);
+      done++;
+    } catch { /* unreadable original: keep the old correction */ }
+    await yieldLoop();
+  }
+  return done;
+}
