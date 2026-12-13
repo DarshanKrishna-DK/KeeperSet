@@ -46,7 +46,7 @@ export function QcStep({ ctx }: { ctx: Ctx }) {
                     <span aria-hidden className={`pill ${cls} h-7 w-7 justify-center !p-0`}>{icon}</span>
                     <span className="min-w-0 flex-1 text-left"><b className="block text-sm">{it.label}</b><span className="block text-xs text-muted">{it.detail}</span></span>
                     <span className={`pill ${cls}`}>{label}</span>
-                    {clickable && <span className="text-xs text-blue">{it.photoIds!.length} photos →</span>}
+                    {clickable && <span className="text-xs text-blue">{it.photoIds!.length} {it.photoIds!.length === 1 ? "photo" : "photos"} →</span>}
                   </>
                 );
                 return <li key={it.id}>{clickable

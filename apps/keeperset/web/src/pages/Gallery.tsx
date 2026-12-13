@@ -29,7 +29,7 @@ export function GalleryPage({ token }: { token: string }) {
       <header className="mx-auto max-w-3xl text-center">
         <p className="label-mono">{g.studioName}</p>
         <h1 className="font-display mt-3 text-[clamp(48px,9vw,96px)]">{g.eventName}</h1>
-        <p className="mt-3 text-sm text-muted">{g.photos.length} photos · tap a photo to view and download the original.</p>
+        <p className="mt-3 text-sm text-muted">{g.photos.length} {g.photos.length === 1 ? "photo" : "photos"} · tap a photo to view and download the original.</p>
       </header>
       <div className="mx-auto mt-10 max-w-[1400px] columns-2 gap-3 sm:columns-3 lg:columns-4">
         {g.photos.map((p, i) => (

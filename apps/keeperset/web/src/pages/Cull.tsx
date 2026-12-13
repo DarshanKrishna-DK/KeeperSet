@@ -146,7 +146,7 @@ export function CullStep({ ctx }: { ctx: Ctx }) {
           return <button key={f} aria-pressed={filter === f && !ctx.focusIds} onClick={() => { ctx.setFocusIds(null); setFilter(f); }}
             className={`btn btn-sm ${filter === f && !ctx.focusIds ? "btn-dark" : "btn-ghost"}`}>{label} <span className="opacity-60">{n}</span></button>;
         })}
-        {ctx.focusIds && <button className="btn btn-sm bg-coral-soft text-coral-dark" onClick={() => ctx.setFocusIds(null)}>Showing {ctx.focusIds.length} photos from QC · clear ✕</button>}
+        {ctx.focusIds && <button className="btn btn-sm bg-coral-soft text-coral-dark" onClick={() => ctx.setFocusIds(null)}>Showing {ctx.focusIds.length} {ctx.focusIds.length === 1 ? "photo" : "photos"} from QC · clear ✕</button>}
       </div>
 
       {sel.size > 0 && (

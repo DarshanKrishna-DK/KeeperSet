@@ -129,7 +129,7 @@ export function StudioPage() {
                       <h3 className="font-display min-w-0 break-words text-3xl">{e.name}</h3>
                       <span className="pill bg-p-blue text-[#2a3f9e]">{e.source}</span>
                     </div>
-                    <p className="mt-1 text-sm text-muted">{e.photoCount} photos · {e.analyzedCount}/{e.photoCount} analysed · {fmtDay(e.createdAt)}</p>
+                    <p className="mt-1 text-sm text-muted">{e.photoCount} {e.photoCount === 1 ? "photo" : "photos"} · {e.analyzedCount}/{e.photoCount} analysed · {fmtDay(e.createdAt)}</p>
                   </Link>
                 </li>
               ))}

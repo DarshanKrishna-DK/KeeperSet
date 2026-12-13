@@ -58,7 +58,7 @@ export function ExportStep({ ctx }: { ctx: Ctx }) {
             <p className="font-display mt-2 text-5xl sm:text-6xl">{quote.approvedCount} approved × {money(quote.unitPriceCents)} = <em>max {money(quote.maxCents)}</em></p>
             <p className="mt-2 text-sm text-muted">before tax · {quote.alreadyExported} already exported (free to re-export) · failed exports are never billed{hold > 0 && ` · ${hold} on hold are excluded`}</p>
             <div className="mt-5 flex flex-wrap items-center gap-4">
-              <button className="btn btn-coral px-6 py-3 text-[15px]" disabled={quote.approvedCount === 0 || batch?.status === "running"} onClick={() => setConfirm(true)}>Export {total} photos</button>
+              <button className="btn btn-coral px-6 py-3 text-[15px]" disabled={quote.approvedCount === 0 || batch?.status === "running"} onClick={() => setConfirm(true)}>Export {total} {total === 1 ? "photo" : "photos"}</button>
               <label className="flex items-center gap-2 rounded-full border border-dashed border-line2 px-3 py-1.5 text-xs text-muted"><input type="checkbox" className="h-4 w-4 accent-[#FF5A3C]" checked={sim} onChange={(e) => setSim(e.target.checked)} /> Demo: simulate 1 failed export</label>
               <a className="text-sm text-blue underline" href={`/api/events/${id}/delivery.zip`}>Download all (ZIP), free</a>
             </div>
@@ -129,7 +129,7 @@ export function DeliverStep({ ctx }: { ctx: Ctx }) {
   return (
     <div className="card mx-auto max-w-2xl p-8 text-center">
       <Mochi size={96} />
-      <h2 className="font-display mt-2 text-5xl">{done} photos ready to deliver</h2>
+      <h2 className="font-display mt-2 text-5xl">{done} {done === 1 ? "photo" : "photos"} ready to deliver</h2>
       {ready === false && <p className="mt-2 rounded-xl bg-p-sand p-2 text-sm">QC still has open items. <button className="underline" onClick={() => ctx.go(3)}>Review the checklist</button></p>}
       {err && <div className="mt-3"><ErrorBox>{err}</ErrorBox></div>}
       {!g ? <button className="btn btn-dark mt-5 px-6 py-3" onClick={make}>Create client gallery link</button> : (
