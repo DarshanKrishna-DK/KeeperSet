@@ -174,7 +174,7 @@ npm install
 |---|---|
 | `STRIPE_SECRET_KEY` | Sandbox key only. Live keys are refused. |
 | `STRIPE_WEBHOOK_SECRET` | Signing secret for the webhook endpoint. |
-| `PUBLIC_BASE_URL` | Public origin for Checkout return URLs. |
+| `PUBLIC_BASE_URL` | Public origin for Checkout return URLs. On Render it falls back to `RENDER_EXTERNAL_URL`. |
 | `PORT` | Defaults to 8787. |
 | `DATA_DIR` | Where SQLite, originals, exports and the model cache live. |
 | `GALLERY_DIR` | Optional local folder to import read only. Local development only. |
@@ -198,7 +198,7 @@ npm test
 
 - One Render web service defined in `render.yaml` serves the API and the built web app from the same origin.
 - Attach a persistent disk and point `DATA_DIR` at its mount so SQLite, exports and the model cache survive restarts.
-- Set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `PUBLIC_BASE_URL` in the Render dashboard. Never commit them.
+- Set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` in the Render dashboard. Never commit them.
 - Register a webhook endpoint at `https://<your-service>.onrender.com/api/stripe/webhook` for the checkout, subscription and invoice events, and use its signing secret.
 - Do not set `GALLERY_DIR` on a public deployment.
 

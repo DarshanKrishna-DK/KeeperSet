@@ -12,7 +12,7 @@ export { stripeWebhookHandler } from "./webhooks.ts";
 export { recordExportSuccess, isPlanActive, ledgerSummary } from "./ledger.ts";
 
 function baseUrl(req: express.Request): string {
-  const env = process.env.PUBLIC_BASE_URL?.replace(/\/+$/, "");
+  const env = (process.env.PUBLIC_BASE_URL || process.env.RENDER_EXTERNAL_URL)?.replace(/\/+$/, "");
   return env || `${req.protocol}://${req.get("host")}`;
 }
 
