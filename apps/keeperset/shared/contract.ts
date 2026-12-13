@@ -188,7 +188,18 @@ export interface BillingSummary {
   };
   invoices: InvoiceView[];
   recentWebhooks: { id: string; type: string; receivedAt: string }[];
+  // How and when the studio is charged. Stripe invoices early once unbilled usage reaches thresholdCents
+  // (subscription billing_thresholds.amount_gte), otherwise at the end of the monthly cycle (nextCycleAt).
+  // Invoices are charged automatically to the card saved at Checkout. A month with no exports costs nothing.
+  billingRules: {
+    thresholdCents: number; // 1000 = US$10
+    thresholdActive: boolean; // true once the subscription carries the threshold in Stripe
+    nextCycleAt: string | null; // ISO end of the current billing period, from the subscription item
+    autoDebit: boolean; // collection_method === charge_automatically with a default payment method
+  };
 }
+
+export const INVOICE_THRESHOLD_CENTS = 1000;
 
 // ---- Routes (all JSON unless noted) ----
 // GET    /api/health                              -> { ok, stripeConfigured, mode: "sandbox", galleryEnabled }
@@ -198,6 +209,7 @@ export interface BillingSummary {
 // POST   /api/events  {name}                      -> EventSummary
 // POST   /api/events/:id/photos  multipart files[] -> { imported, duplicates, errors: {filename, error}[] }
 // POST   /api/events/sample                       -> EventSummary      (bundled synthetic/cleared set)
+// POST   /api/billing/portal                      -> { url }           (Stripe Customer Portal: update card, view invoices)
 // POST   /api/events/gallery                      -> EventSummary      (local only; 404 unless GALLERY_DIR set)
 // GET    /api/events/:id                          -> EventDetail
 // POST   /api/events/:id/analyze                  -> EventDetail       (idempotent, async; poll GET)

@@ -3,9 +3,12 @@
 // Prints only object IDs and livemode. Never prints keys or webhook secrets.
 import fs from "node:fs";
 import path from "node:path";
-import { getStripe, ensureSandbox, keyProblem, findMeterId, findPriceId, PRICE_LOOKUP_KEY, LEGACY_PRICE_LOOKUP_KEYS, METER_DISPLAY_NAME, PRODUCT_NAME, WEBHOOK_EVENTS } from "../server/billing/stripe.ts";
+import {
+  getStripe, ensureSandbox, keyProblem, findMeterId, findPriceId, PRICE_LOOKUP_KEY, LEGACY_PRICE_LOOKUP_KEYS, METER_DISPLAY_NAME, PRODUCT_NAME, WEBHOOK_EVENTS,
+  needsInvoiceThreshold, invoiceThresholdParams, PORTAL_METADATA, PORTAL_HEADLINE,
+} from "../server/billing/stripe.ts";
 import { METER_EVENT_NAME } from "../server/billing/ledger.ts";
-import { UNIT_PRICE_CENTS } from "../shared/contract.ts";
+import { UNIT_PRICE_CENTS, INVOICE_THRESHOLD_CENTS } from "../shared/contract.ts";
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(name);
@@ -65,6 +68,45 @@ async function main() {
         console.log(`subscription ${sub.id}: moved ${item.price.id} -> ${priceId}`);
       }
     }
+  }
+
+  // Usage threshold bundling: invoice early once unbilled usage reaches INVOICE_THRESHOLD_CENTS (cycle anchor kept).
+  let thresholdSet = 0;
+  let thresholdOk = 0;
+  for await (const sub of stripe.subscriptions.list({ status: "all", limit: 100 })) {
+    if (!needsInvoiceThreshold(sub)) {
+      if (sub.billing_thresholds?.amount_gte === INVOICE_THRESHOLD_CENTS) thresholdOk++;
+      continue;
+    }
+    try {
+      await stripe.subscriptions.update(sub.id, invoiceThresholdParams(), { idempotencyKey: `ks_threshold_${sub.id}_${INVOICE_THRESHOLD_CENTS}` });
+      thresholdSet++;
+      console.log(`subscription ${sub.id} (${sub.status}): billing_thresholds.amount_gte=${INVOICE_THRESHOLD_CENTS} set`);
+    } catch (err) {
+      console.warn(`subscription ${sub.id}: could not set threshold: ${(err as Error).message}`);
+    }
+  }
+  console.log(`invoice threshold: ${thresholdSet} set, ${thresholdOk} already had it`);
+
+  // Customer Portal: sessions need a configuration. Use the account default if one exists, else ours.
+  let defaultPortal: string | null = null;
+  let ourPortal: string | null = null;
+  for await (const c of stripe.billingPortal.configurations.list({ active: true, limit: 100 })) {
+    if (c.is_default) defaultPortal = c.id;
+    if (!ourPortal && c.metadata?.keeperset === PORTAL_METADATA.keeperset) ourPortal = c.id;
+  }
+  if (defaultPortal) console.log(`portal configuration (account default) exists: ${defaultPortal}${ourPortal ? `; keeperset configuration ${ourPortal}` : ""}`);
+  else if (ourPortal) console.log(`portal configuration exists: ${ourPortal} (keeperset, not default; the app passes it explicitly)`);
+  else {
+    const cfg = await stripe.billingPortal.configurations.create(
+      {
+        business_profile: { headline: PORTAL_HEADLINE },
+        features: { payment_method_update: { enabled: true }, invoice_history: { enabled: true } },
+        metadata: { ...PORTAL_METADATA },
+      },
+      { idempotencyKey: "ks_setup_portal_v1" },
+    );
+    console.log(`portal configuration created: ${cfg.id} is_default=${cfg.is_default} livemode=${cfg.livemode}`);
   }
 
   const webhookBase = arg("--webhook");

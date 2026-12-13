@@ -4,7 +4,7 @@ import type express from "express";
 import type Stripe from "stripe";
 import type { DB } from "../db.ts";
 import { nowIso } from "../db.ts";
-import { getStripe, ensureSandbox } from "./stripe.ts";
+import { getStripe, ensureSandbox, ensureInvoiceThreshold } from "./stripe.ts";
 import { applySubscription, studioByCustomer, studioRow, upsertInvoice } from "./state.ts";
 import { invalidateSummaryCache } from "./summary.ts";
 
@@ -21,7 +21,8 @@ export async function processEvent(db: DB, stripe: Stripe, event: Stripe.Event):
       const subId = idOf(session.subscription);
       if (!subId) return studio.id;
       const sub = await stripe.subscriptions.retrieve(subId);
-      applySubscription(db, studio, sub);
+      // First moment the app learns of the subscription: add the invoice threshold (no-op if already there).
+      if (applySubscription(db, studio, sub)) await ensureInvoiceThreshold(stripe, sub);
       return studio.id;
     }
     case "customer.subscription.created":
@@ -31,7 +32,7 @@ export async function processEvent(db: DB, stripe: Stripe, event: Stripe.Event):
       const studio = studioByCustomer(db, obj.customer);
       if (!studio) return null;
       const sub = await stripe.subscriptions.retrieve(obj.id);
-      applySubscription(db, studio, sub);
+      if (applySubscription(db, studio, sub) && event.type === "customer.subscription.created") await ensureInvoiceThreshold(stripe, sub);
       return studio.id;
     }
     case "invoice.created":

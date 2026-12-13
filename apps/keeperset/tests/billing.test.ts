@@ -233,3 +233,112 @@ describe("stripe safety", () => {
     expect(stripeMod.keyProblem("sk_test_abc")).toBeNull();
   });
 });
+
+describe("invoice threshold bundling", () => {
+  beforeEach(freshDb);
+
+  const sub = (extra: Record<string, unknown> = {}) => ({
+    id: "sub_test",
+    customer: CUSTOMER,
+    status: "active",
+    collection_method: "charge_automatically",
+    default_payment_method: "pm_card",
+    billing_thresholds: null,
+    items: { data: [{ current_period_start: 1765000000, current_period_end: 1767600000 }] },
+    ...extra,
+  });
+  const evt = (id: string, type: string, obj: Record<string, unknown>) => ({ id, type, livemode: false, data: { object: obj } }) as never;
+  const WITH_THRESHOLD = { billing_thresholds: { amount_gte: 1000, reset_billing_cycle_anchor: false } };
+
+  it("needsInvoiceThreshold: only live subscriptions that lack the exact threshold", () => {
+    expect(stripeMod.needsInvoiceThreshold(sub() as never)).toBe(true);
+    expect(stripeMod.needsInvoiceThreshold(sub({ status: "past_due" }) as never)).toBe(true);
+    expect(stripeMod.needsInvoiceThreshold(sub(WITH_THRESHOLD) as never)).toBe(false);
+    expect(stripeMod.needsInvoiceThreshold(sub({ billing_thresholds: { amount_gte: 500, reset_billing_cycle_anchor: false } }) as never)).toBe(true);
+    expect(stripeMod.needsInvoiceThreshold(sub({ status: "canceled" }) as never)).toBe(false);
+    expect(stripeMod.needsInvoiceThreshold(sub({ status: "incomplete_expired" }) as never)).toBe(false);
+    expect(stripeMod.invoiceThresholdParams()).toMatchObject({ billing_thresholds: { amount_gte: 1000, reset_billing_cycle_anchor: false } });
+  });
+
+  it("checkout.session.completed sets the threshold once; a subscription that already has it is not updated", async () => {
+    let current = sub();
+    const update = vi.fn(async (_id: string, params: { billing_thresholds: unknown }, _o: unknown) => {
+      current = { ...current, billing_thresholds: params.billing_thresholds as null };
+      return current;
+    });
+    const stripe = { subscriptions: { retrieve: vi.fn(async () => current), update } };
+    const session = { id: "cs_1", mode: "subscription", client_reference_id: STUDIO, customer: CUSTOMER, subscription: "sub_test" };
+    await webhooks.handleVerifiedEvent(db, stripe as never, evt("evt_cs1", "checkout.session.completed", session));
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(update.mock.calls[0]![0]).toBe("sub_test");
+    expect(update.mock.calls[0]![1]).toMatchObject({ billing_thresholds: { amount_gte: 1000, reset_billing_cycle_anchor: false } });
+    expect((update.mock.calls[0]![2] as { idempotencyKey: string }).idempotencyKey).toBe("ks_threshold_sub_test_1000");
+    // subscription.created arrives after: the threshold is already there, so no second update.
+    await webhooks.handleVerifiedEvent(db, stripe as never, evt("evt_sc1", "customer.subscription.created", sub()));
+    // subscription.updated never triggers the update path.
+    current = sub();
+    await webhooks.handleVerifiedEvent(db, stripe as never, evt("evt_su1", "customer.subscription.updated", sub()));
+    expect(update).toHaveBeenCalledTimes(1);
+  });
+
+  it("a failed threshold update does not fail the webhook or the subscription state", async () => {
+    const stripe = {
+      subscriptions: { retrieve: vi.fn(async () => sub()), update: vi.fn(async () => { throw new Error("boom"); }) },
+    };
+    db.prepare("UPDATE studios SET plan_status = 'checkout_pending', stripe_subscription_id = NULL WHERE id = ?").run(STUDIO);
+    expect(await webhooks.handleVerifiedEvent(db, stripe as never, evt("evt_sc2", "customer.subscription.created", sub()))).toBe("processed");
+    expect(db.prepare("SELECT plan_status, stripe_subscription_id FROM studios WHERE id = ?").get(STUDIO)).toEqual({ plan_status: "active", stripe_subscription_id: "sub_test" });
+  });
+
+  it("threshold invoices are stored like cycle invoices, open until a verified invoice.paid", async () => {
+    const thresholdInvoice = (status: string) => ({
+      id: "in_thr",
+      object: "invoice",
+      customer: CUSTOMER,
+      status,
+      billing_reason: "subscription_threshold",
+      amount_due: 1000,
+      subtotal: 1000,
+      total: 1000,
+      amount_paid: status === "paid" ? 1000 : 0,
+      hosted_invoice_url: "https://invoice.stripe.com/i/thr",
+      created: 1765700000,
+      period_start: 1765000000,
+      period_end: 1765700000,
+      status_transitions: { paid_at: status === "paid" ? 1765700100 : null },
+      lines: { data: [{ quantity: 200, period: { start: 1765000000, end: 1765700000 } }] },
+      parent: { subscription_details: { subscription: "sub_test" } },
+    });
+    let current = thresholdInvoice("open");
+    const stripe = { invoices: { retrieve: vi.fn(async () => current) }, subscriptions: { retrieve: vi.fn(async () => sub()) } };
+    await webhooks.handleVerifiedEvent(db, stripe as never, evt("evt_t1", "invoice.finalized", current));
+    expect(db.prepare("SELECT status, quantity, subtotal_cents FROM invoices WHERE id='in_thr'").get()).toEqual({ status: "open", quantity: 200, subtotal_cents: 1000 });
+    const { buildSummary } = await import("../server/billing/summary.ts");
+    expect((await buildSummary(db, null, STUDIO)).invoices.map((i) => [i.id, i.status])).toEqual([["in_thr", "open"]]);
+    current = thresholdInvoice("paid");
+    await webhooks.handleVerifiedEvent(db, stripe as never, evt("evt_t2", "invoice.paid", current));
+    expect(db.prepare("SELECT status, updated_by_webhook FROM invoices WHERE id='in_thr'").get()).toEqual({ status: "paid", updated_by_webhook: "invoice.paid" });
+  });
+
+  it("billingRulesFrom reads threshold, period end and auto debit from the subscription", async () => {
+    const { billingRulesFrom, defaultBillingRules } = await import("../server/billing/summary.ts");
+    expect(billingRulesFrom(sub(WITH_THRESHOLD) as never, null)).toEqual({
+      thresholdCents: 1000,
+      thresholdActive: true,
+      nextCycleAt: new Date(1767600000 * 1000).toISOString(),
+      autoDebit: true,
+    });
+    expect(billingRulesFrom(sub() as never, null).thresholdActive).toBe(false);
+    expect(billingRulesFrom(sub({ default_payment_method: null }) as never, null).autoDebit).toBe(false);
+    expect(billingRulesFrom(sub({ default_payment_method: null }) as never, "pm_customer").autoDebit).toBe(true);
+    expect(billingRulesFrom(sub({ collection_method: "send_invoice" }) as never, "pm_customer").autoDebit).toBe(false);
+    expect(billingRulesFrom(sub({ items: { data: [] } }) as never, null).nextCycleAt).toBeNull();
+    expect(billingRulesFrom(sub({ ...WITH_THRESHOLD, status: "canceled" }) as never, "pm")).toEqual(defaultBillingRules());
+    expect(defaultBillingRules()).toEqual({ thresholdCents: 1000, thresholdActive: false, nextCycleAt: null, autoDebit: false });
+  });
+
+  it("summary for a studio that is not enrolled returns the threshold amount and nothing else", async () => {
+    const { buildSummary } = await import("../server/billing/summary.ts");
+    expect((await buildSummary(db, null, "st_nocust")).billingRules).toEqual({ thresholdCents: 1000, thresholdActive: false, nextCycleAt: null, autoDebit: false });
+  });
+});

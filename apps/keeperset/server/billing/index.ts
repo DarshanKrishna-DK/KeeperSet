@@ -2,7 +2,7 @@
 import express from "express";
 import type Stripe from "stripe";
 import type { DB } from "../db.ts";
-import { getStripe, ensureSandbox, resolveCatalog, keyProblem } from "./stripe.ts";
+import { getStripe, ensureSandbox, resolveCatalog, keyProblem, ensureInvoiceThreshold, resolvePortalConfiguration } from "./stripe.ts";
 import { isPlanActive } from "./ledger.ts";
 import { flushOutbox, requeueFailed } from "./outbox.ts";
 import { applySubscription, studioRow, upsertInvoice } from "./state.ts";
@@ -97,10 +97,34 @@ export function billingRouter(db: DB): express.Router {
     }
     const subId = idOf(session.subscription);
     if (session.status === "complete" && subId) {
-      applySubscription(db, studio, await stripe.subscriptions.retrieve(subId));
+      const sub = await stripe.subscriptions.retrieve(subId);
+      if (applySubscription(db, studio, sub)) await ensureInvoiceThreshold(stripe, sub);
       invalidateSummaryCache(studio.id);
     }
     res.redirect(302, "/billing");
+  });
+
+  // Stripe Customer Portal: update the saved card and see invoice history. Stripe hosts it; we only mint the session.
+  r.post("/billing/portal", async (req, res) => {
+    const stripe = await stripeOr503(res);
+    if (!stripe) return;
+    const customer = studioRow(db, req.studioId)!.stripe_customer_id;
+    if (!customer) {
+      res.status(409).json({ error: "not_enrolled" });
+      return;
+    }
+    try {
+      const configuration = await resolvePortalConfiguration(stripe);
+      const session = await stripe.billingPortal.sessions.create({
+        customer,
+        return_url: `${baseUrl(req)}/billing`,
+        ...(configuration ? { configuration } : {}),
+      });
+      res.json({ url: session.url });
+    } catch (err) {
+      console.error("[billing] portal session failed:", (err as Error).message);
+      res.status(502).json({ error: "portal_unavailable" });
+    }
   });
 
   r.get("/billing/summary", async (req, res) => {
@@ -177,14 +201,15 @@ export function billingRouter(db: DB): express.Router {
 export async function syncFromStripe(db: DB, stripe: Stripe, studioId: string) {
   const studio = studioRow(db, studioId);
   if (!studio?.stripe_customer_id) return;
-  if (studio.stripe_subscription_id) {
-    applySubscription(db, studio, await stripe.subscriptions.retrieve(studio.stripe_subscription_id));
-  } else if (studio.checkout_session_id) {
+  let subId: string | null = studio.stripe_subscription_id;
+  if (!subId && studio.checkout_session_id) {
     const session = await stripe.checkout.sessions.retrieve(studio.checkout_session_id);
-    const subId = idOf(session.subscription);
-    if (session.status === "complete" && session.client_reference_id === studioId && subId) {
-      applySubscription(db, studio, await stripe.subscriptions.retrieve(subId));
-    }
+    if (session.status === "complete" && session.client_reference_id === studioId) subId = idOf(session.subscription);
+  }
+  if (subId) {
+    const sub = await stripe.subscriptions.retrieve(subId);
+    // Explicit sync also backfills the invoice threshold if the webhook path missed it (no-op when present).
+    if (applySubscription(db, studio, sub)) await ensureInvoiceThreshold(stripe, sub);
   }
   const invoices = await stripe.invoices.list({ customer: studio.stripe_customer_id, limit: 10 });
   for (const inv of invoices.data) upsertInvoice(db, studioId, inv, null);

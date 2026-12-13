@@ -1,6 +1,7 @@
 // Stripe client + hard sandbox safety + runtime resolution of the meter and price (no hardcoded IDs).
 import Stripe from "stripe";
 import { METER_EVENT_NAME } from "./ledger.ts";
+import { INVOICE_THRESHOLD_CENTS } from "../../shared/contract.ts";
 
 export const PRICE_LOOKUP_KEY = "keeperset_export_usd_005";
 /** Earlier sandbox price; subscriptions on it are moved to PRICE_LOOKUP_KEY by the setup script. */
@@ -50,6 +51,7 @@ export function __setStripeForTests(mock: unknown) {
   injected = mock != null;
   sandboxCheck = null;
   resolved = null;
+  portalConfig = null;
 }
 
 let sandboxCheck: Promise<void> | null = null;
@@ -102,4 +104,67 @@ export async function findMeterId(stripe: Stripe): Promise<string | null> {
 export async function findPriceId(stripe: Stripe): Promise<string | null> {
   const prices = await stripe.prices.list({ lookup_keys: [PRICE_LOOKUP_KEY], active: true, limit: 1 });
   return prices.data[0]?.id ?? null;
+}
+
+// ---- Usage threshold bundling ----
+// Checkout cannot set billing_thresholds, so it is applied once the subscription exists. With
+// reset_billing_cycle_anchor=false Stripe issues a "subscription_threshold" invoice whenever unbilled usage
+// reaches INVOICE_THRESHOLD_CENTS and the monthly cycle stays where it is.
+
+/** Subscriptions that can still be invoiced. Canceled / expired ones are left alone. */
+const LIVE_SUB_STATUSES = new Set<string>(["active", "trialing", "past_due"]);
+
+export function hasInvoiceThreshold(sub: Pick<Stripe.Subscription, "billing_thresholds">): boolean {
+  return sub.billing_thresholds?.amount_gte === INVOICE_THRESHOLD_CENTS;
+}
+
+/** Pure: should the app add the invoice threshold to this subscription? */
+export function needsInvoiceThreshold(sub: Pick<Stripe.Subscription, "status" | "billing_thresholds">): boolean {
+  return LIVE_SUB_STATUSES.has(sub.status) && !hasInvoiceThreshold(sub);
+}
+
+export const invoiceThresholdParams = (): Stripe.SubscriptionUpdateParams => ({
+  billing_thresholds: { amount_gte: INVOICE_THRESHOLD_CENTS, reset_billing_cycle_anchor: false },
+  proration_behavior: "none",
+});
+
+/**
+ * Idempotent: adds the threshold only if the (freshly retrieved) subscription lacks it. Never throws; returns the
+ * subscription as Stripe now has it (updated or unchanged) so callers can keep using one object.
+ */
+export async function ensureInvoiceThreshold(stripe: Stripe, sub: Stripe.Subscription): Promise<Stripe.Subscription> {
+  if (!needsInvoiceThreshold(sub)) return sub;
+  try {
+    const updated = await stripe.subscriptions.update(sub.id, invoiceThresholdParams(), {
+      idempotencyKey: `ks_threshold_${sub.id}_${INVOICE_THRESHOLD_CENTS}`,
+    });
+    console.log(`[billing] invoice threshold ${INVOICE_THRESHOLD_CENTS} cents set on ${sub.id}`);
+    return updated;
+  } catch (err) {
+    console.warn(`[billing] could not set invoice threshold on ${sub.id}:`, (err as Error).message);
+    return sub;
+  }
+}
+
+// ---- Customer Portal ----
+export const PORTAL_METADATA = { keeperset: "portal" } as const;
+export const PORTAL_HEADLINE = "KeeperSet billing";
+
+let portalConfig: { id: string | null } | null = null;
+/**
+ * Portal configuration to use for sessions: undefined when the account has an active default (Stripe uses it),
+ * else the active KeeperSet configuration created by scripts/stripe-setup.ts. Cached once found.
+ */
+export async function resolvePortalConfiguration(stripe: Stripe): Promise<string | undefined> {
+  if (portalConfig) return portalConfig.id ?? undefined;
+  let ours: string | null = null;
+  for await (const c of stripe.billingPortal.configurations.list({ active: true, limit: 100 })) {
+    if (c.is_default) {
+      portalConfig = { id: null };
+      return undefined;
+    }
+    if (!ours && c.metadata?.keeperset === PORTAL_METADATA.keeperset) ours = c.id;
+  }
+  if (ours) portalConfig = { id: ours };
+  return ours ?? undefined;
 }

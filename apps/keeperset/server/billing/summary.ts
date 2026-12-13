@@ -2,9 +2,9 @@
 import type Stripe from "stripe";
 import type { DB } from "../db.ts";
 import { getStudio } from "../studio.ts";
-import { UNIT_PRICE_CENTS, type BillingSummary, type InvoiceView } from "../../shared/contract.ts";
+import { INVOICE_THRESHOLD_CENTS, UNIT_PRICE_CENTS, type BillingSummary, type InvoiceView } from "../../shared/contract.ts";
 import { ledgerSummary } from "./ledger.ts";
-import { resolveCatalog } from "./stripe.ts";
+import { resolveCatalog, hasInvoiceThreshold } from "./stripe.ts";
 import { studioRow, subscriptionPeriod } from "./state.ts";
 
 interface StripeView {
@@ -12,7 +12,47 @@ interface StripeView {
   meterUnits: number | null;
   upcomingInvoice: { quantity: number; subtotalCents: number } | null;
   testClock: BillingSummary["stripe"]["testClock"];
+  billingRules: BillingRules;
   at: number;
+}
+
+type BillingRules = BillingSummary["billingRules"];
+
+/** Not enrolled (or Stripe unreadable): the threshold amount is still shown, nothing else is claimed. */
+export const defaultBillingRules = (): BillingRules => ({ thresholdCents: INVOICE_THRESHOLD_CENTS, thresholdActive: false, nextCycleAt: null, autoDebit: false });
+
+const idOf = (v: string | { id: string } | null | undefined) => (typeof v === "string" ? v : (v?.id ?? null));
+
+/**
+ * Pure: billing rules as Stripe has them on the subscription. `customerDefaultPm` is the customer's
+ * invoice_settings.default_payment_method, used only when the subscription has no default of its own.
+ */
+export function billingRulesFrom(
+  sub: Pick<Stripe.Subscription, "status" | "billing_thresholds" | "collection_method" | "default_payment_method" | "items">,
+  customerDefaultPm: string | null,
+): BillingRules {
+  if (sub.status === "canceled" || sub.status === "incomplete_expired") return defaultBillingRules();
+  const end = subscriptionPeriod(sub as Stripe.Subscription)?.end;
+  return {
+    thresholdCents: INVOICE_THRESHOLD_CENTS,
+    thresholdActive: hasInvoiceThreshold(sub),
+    nextCycleAt: end ? new Date(end * 1000).toISOString() : null,
+    autoDebit: sub.collection_method === "charge_automatically" && Boolean(idOf(sub.default_payment_method) || customerDefaultPm),
+  };
+}
+
+async function readBillingRules(stripe: Stripe, customerId: string, sub: Stripe.Subscription): Promise<BillingRules> {
+  try {
+    let customerPm: string | null = null;
+    if (!idOf(sub.default_payment_method) && sub.collection_method === "charge_automatically") {
+      const customer = await stripe.customers.retrieve(customerId);
+      if (!customer.deleted) customerPm = idOf(customer.invoice_settings?.default_payment_method);
+    }
+    return billingRulesFrom(sub, customerPm);
+  } catch (err) {
+    console.warn("[billing] billing rules read failed:", (err as Error).message);
+    return { ...billingRulesFrom(sub, null), autoDebit: false };
+  }
 }
 
 const CACHE_MS = 3000;
@@ -22,10 +62,11 @@ export function invalidateSummaryCache(studioId: string) {
 }
 
 async function readStripe(stripe: Stripe, customerId: string, subscriptionId: string | null): Promise<StripeView> {
-  const view: StripeView = { periodStart: null, meterUnits: null, upcomingInvoice: null, testClock: null, at: Date.now() };
+  const view: StripeView = { periodStart: null, meterUnits: null, upcomingInvoice: null, testClock: null, billingRules: defaultBillingRules(), at: Date.now() };
   if (!subscriptionId) return view;
   const { meterId } = await resolveCatalog(stripe);
   const sub = await stripe.subscriptions.retrieve(subscriptionId);
+  view.billingRules = await readBillingRules(stripe, customerId, sub);
   const period = subscriptionPeriod(sub);
   if (!period) return view;
   view.periodStart = period.start;
@@ -114,5 +155,6 @@ export async function buildSummary(db: DB, stripe: Stripe | null, studioId: stri
     },
     invoices,
     recentWebhooks,
+    billingRules: view?.billingRules ?? defaultBillingRules(),
   };
 }
