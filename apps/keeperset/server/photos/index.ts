@@ -164,8 +164,8 @@ export function photosRouter(db: DB): express.Router {
     res.status(201).json(summary(db, ownedEvent(db, req.studioId, id)!));
   }));
   r.post("/events/sample", wrap(async (req, res) => {
-    const size = req.body?.size === "large" ? "large" : "small";
-    const id = size === "large" ? createLargeSample(db, req.studioId) : await createSmallSample(db, req.studioId);
+    const size = req.body?.size === "large" || Number(req.body?.count) > 100 ? "large" : req.body?.size === "event" ? "event" : "small";
+    const id = size === "large" ? createLargeSample(db, req.studioId) : await createSmallSample(db, req.studioId, size === "event" ? "event" : "synthetic");
     res.status(201).json(summary(db, ownedEvent(db, req.studioId, id)!));
   }));
   r.post("/events/gallery", wrap(async (req, res) => {

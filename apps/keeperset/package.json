@@ -13,7 +13,8 @@
     "start": "node --import tsx server/index.ts",
     "test": "vitest run",
     "stripe:setup": "node --env-file-if-exists=.env.local --import tsx scripts/stripe-setup.ts",
-    "samples": "node --import tsx scripts/make-samples.ts"
+    "samples": "node --import tsx scripts/make-samples.ts",
+    "samples:event": "tsx scripts/make-event-samples.ts"
   },
   "dependencies": {
     "@huggingface/transformers": "^3.8.1",

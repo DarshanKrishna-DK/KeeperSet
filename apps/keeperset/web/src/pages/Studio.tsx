@@ -110,6 +110,7 @@ export function StudioPage() {
             </ul>
           )}
           <div className="mt-5 flex flex-wrap gap-2 border-t border-line pt-5">
+            <button className="btn btn-coral" disabled={!!busy} onClick={() => run("e", () => api.eventSample())}>{busy === "e" ? "Loading…" : "Load real event shoot (48 photos)"}</button>
             <button className="btn btn-ghost" disabled={!!busy} onClick={() => run("s", () => api.sample())}>{busy === "s" ? "Loading…" : "Load sample shoot (32 synthetic frames)"}</button>
             <button className="btn btn-ghost" disabled={!!busy} onClick={() => run("l", () => api.sample(240))}>{busy === "l" ? "Loading…" : "Load large batch (240 synthetic)"}</button>
             {galleryEnabled && <button className="btn btn-ghost" disabled={!!busy} onClick={() => run("g", () => api.gallery())}>Import from local Gallery/</button>}
@@ -119,7 +120,7 @@ export function StudioPage() {
         <div className="lg:col-span-2">
           <p className="label-mono mb-3">02 · Events</p>
           {events === null ? <Spinner label="Loading events…" /> : events.length === 0 ? (
-            <Empty title="No events yet">Load the sample shoot to see culling, edits and billing end to end. Mochi will guide you.</Empty>
+            <Empty title="No events yet">Load the real event shoot (or a synthetic one) to see culling, edits and billing end to end. Mochi will guide you.</Empty>
           ) : (
             <ul className="space-y-3">
               {events.map((e) => (

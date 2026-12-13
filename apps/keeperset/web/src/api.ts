@@ -43,6 +43,8 @@ export const api = {
   createEvent: (name: string) => req<EventSummary>("POST", "/api/events", { name }),
   // POST /api/events/sample; optional {count} (32 default, 240 for the large batch)
   sample: (count?: number) => req<EventSummary>("POST", "/api/events/sample", count ? { count } : {}),
+  // Real, cleared event photos (sanitised: 2048 px, capture time only)
+  eventSample: () => req<EventSummary>("POST", "/api/events/sample", { size: "event" }),
   gallery: () => req<EventSummary>("POST", "/api/events/gallery", {}),
   event: (id: string) => req<EventDetail>("GET", `/api/events/${id}`),
   analyze: (id: string) => req<EventDetail>("POST", `/api/events/${id}/analyze`, {}),

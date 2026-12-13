@@ -47,14 +47,18 @@ export function createEvent(db: DB, studioId: string, name: string, source: "upl
 
 export const SAMPLE_EVENT_NAME = "Synthetic sample: Northlight Events, London conference";
 
-export async function createSmallSample(db: DB, studioId: string): Promise<string> {
-  const eventId = createEvent(db, studioId, SAMPLE_EVENT_NAME, "sample");
+export const EVENT_SAMPLES_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../samples-event");
+export const EVENT_SAMPLE_NAME = "Real event shoot: Make It Count buildathon (48 frames)";
+
+export async function createSmallSample(db: DB, studioId: string, kind: "synthetic" | "event" = "synthetic"): Promise<string> {
+  const srcDir = kind === "event" ? EVENT_SAMPLES_DIR : SAMPLES_DIR;
+  const eventId = createEvent(db, studioId, kind === "event" ? EVENT_SAMPLE_NAME : SAMPLE_EVENT_NAME, "sample");
   const dir = path.join(ORIGINALS_DIR, eventId);
   fs.mkdirSync(dir, { recursive: true });
-  const files = fs.existsSync(SAMPLES_DIR) ? fs.readdirSync(SAMPLES_DIR).filter((f) => /\.jpe?g$/i.test(f)).sort() : [];
+  const files = fs.existsSync(srcDir) ? fs.readdirSync(srcDir).filter((f) => /\.jpe?g$/i.test(f)).sort() : [];
   for (const f of files) {
     const dest = path.join(dir, f);
-    fs.copyFileSync(path.join(SAMPLES_DIR, f), dest);
+    fs.copyFileSync(path.join(srcDir, f), dest);
     await importFile(db, eventId, dest, f);
   }
   queueAnalysis(db, eventId);
