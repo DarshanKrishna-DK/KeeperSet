@@ -10,8 +10,34 @@ import { generating, queueAnalysis } from "./analysis.ts";
 import { manifest, renderFrame } from "./synth.ts";
 
 export const SAMPLES_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../samples");
-export const IMAGE_FORMATS = new Set(["jpeg", "png", "webp", "tiff"]);
-export const IMAGE_EXT = /\.(jpe?g|png|webp|tiff?)$/i;
+export const IMAGE_FORMATS = new Set(["jpeg", "png", "webp", "tiff", "heif"]);
+/** Camera RAW containers. KeeperSet develops them from the full-size JPEG the camera embeds in every RAW file. */
+export const RAW_EXT = /\.(cr2|cr3|nef|nrw|arw|srf|sr2|dng|raf|orf|rw2|pef|srw|3fr|iiq|erf|kdc|mrw|x3f)$/i;
+export const IMAGE_EXT = /\.(jpe?g|png|webp|tiff?|heic|heif|avif|cr2|cr3|nef|nrw|arw|srf|sr2|dng|raf|orf|rw2|pef|srw|3fr|iiq|erf|kdc|mrw|x3f)$/i;
+
+/**
+ * Finds the largest decodable JPEG embedded in a camera RAW file (Canon, Nikon, Sony, Fujifilm, Olympus,
+ * Panasonic, Pentax, DNG). Cameras store a full-size, camera-rendered preview there; it is what the back
+ * of the camera shows. Returns null when the file holds no usable preview.
+ */
+export async function extractRawPreview(file: string): Promise<Buffer | null> {
+  const buf = fs.readFileSync(file);
+  const starts: number[] = [];
+  for (let i = buf.indexOf(0xff); i >= 0 && i < buf.length - 3 && starts.length < 64; i = buf.indexOf(0xff, i + 1)) {
+    if (buf[i + 1] === 0xd8 && buf[i + 2] === 0xff) { starts.push(i); i += 2; }
+  }
+  let best: { at: number; area: number } | null = null;
+  for (const at of starts) {
+    try {
+      const m = await sharp(buf.subarray(at), { failOn: "none" }).metadata();
+      const area = (m.width ?? 0) * (m.height ?? 0);
+      if (m.format === "jpeg" && area > (best?.area ?? 0)) best = { at, area };
+    } catch { /* not a full JPEG at this offset */ }
+  }
+  if (!best || best.area < 640 * 480) return null;
+  // decode once and re-encode at high quality, so the stored master is a clean, self-contained JPEG
+  return sharp(buf.subarray(best.at), { failOn: "none" }).rotate().jpeg({ quality: 95, chromaSubsampling: "4:4:4" }).toBuffer();
+}
 
 export function hashFile(file: string): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -24,18 +50,40 @@ export type ImportResult = { status: "imported" | "duplicate"; photoId?: string 
 
 /** Registers an existing file (never modified) as a photo of the event. Throws on unreadable/unsupported images. */
 export async function importFile(db: DB, eventId: string, file: string, filename: string): Promise<ImportResult> {
-  const meta = await sharp(file, { failOn: "none" }).metadata();
+  if (RAW_EXT.test(filename)) {
+    const preview = await extractRawPreview(file);
+    if (!preview) throw new Error("This RAW file has no full-size preview to develop from");
+    const dev = `${file}.developed.jpg`;
+    fs.writeFileSync(dev, preview);
+    try {
+      const r = await importDecoded(db, eventId, dev, filename, file);
+      if (r.status === "duplicate") fs.rmSync(dev, { force: true });
+      return r;
+    } catch (e) { fs.rmSync(dev, { force: true }); throw e; }
+  }
+  return importDecoded(db, eventId, file, filename, file);
+}
+
+async function importDecoded(db: DB, eventId: string, file: string, filename: string, sourceFile: string): Promise<ImportResult> {
+  let meta;
+  try { meta = await sharp(file, { failOn: "none" }).metadata(); }
+  catch { throw new Error(/\.(heic|heif)$/i.test(filename) ? "HEIC could not be decoded on this server; export it as JPEG or HEIF/AVIF" : "Unsupported or unreadable image"); }
   if (!meta.format || !IMAGE_FORMATS.has(meta.format)) throw new Error(`Unsupported image format${meta.format ? ` (${meta.format})` : ""}`);
+  if (meta.format === "heif") {
+    // HEIF holds AVIF (decodable here) or HEVC/HEIC (needs a patent-licensed decoder): prove we can decode pixels
+    try { await sharp(file, { failOn: "none" }).resize(16).raw().toBuffer(); }
+    catch { throw new Error("HEIC (HEVC) photos cannot be decoded on this server yet; export them as JPEG, TIFF or AVIF"); }
+  }
   let w = meta.width ?? 0, h = meta.height ?? 0;
   if ((meta.orientation ?? 1) >= 5) [w, h] = [h, w];
   if (!w || !h) throw new Error("Could not read image dimensions");
-  const key = await hashFile(file);
+  const key = await hashFile(sourceFile);
   const id = newId("ph");
   const r = db
     .prepare(
       "INSERT OR IGNORE INTO photos (id, event_id, source_key, filename, original_path, width, height, bytes, imported_at) VALUES (?,?,?,?,?,?,?,?,?)",
     )
-    .run(id, eventId, key, filename, path.resolve(file), w, h, fs.statSync(file).size, nowIso());
+    .run(id, eventId, key, filename, path.resolve(file), w, h, fs.statSync(sourceFile).size, nowIso());
   return r.changes ? { status: "imported", photoId: id } : { status: "duplicate" };
 }
 

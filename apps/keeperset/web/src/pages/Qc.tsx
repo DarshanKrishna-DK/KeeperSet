@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ExportSettings, QcReport } from "../../../shared/contract.ts";
+import { EXPORT_FORMATS } from "../../../shared/contract.ts";
 import { api, errMsg } from "../api.ts";
 import { ErrorBox, Spinner } from "../ui.tsx";
 import type { Ctx } from "./eventkit.tsx";
@@ -65,11 +66,17 @@ export function QcStep({ ctx }: { ctx: Ctx }) {
         {!s && !sErr && <div className="mt-3"><Spinner label="Loading settings…" /></div>}
         {s && (
           <form className="mt-3 space-y-4" onSubmit={(e) => { e.preventDefault(); save(); }}>
+            <div><label className="label-mono mb-1 block" htmlFor="fmt">Delivery format</label>
+              <select id="fmt" className="input" value={s.format} onChange={(e) => upd({ format: e.target.value as ExportSettings["format"] })}>
+                {EXPORT_FORMATS.map((f) => <option key={f.id} value={f.id}>{f.label}: {f.use}</option>)}</select>
+              <p className="mt-1 text-xs text-muted">Every photo is rendered once with your Look and edits, then encoded to {EXPORT_FORMATS.find((f) => f.id === s.format)?.label}. Imports accept JPEG, TIFF, PNG, WebP, AVIF and camera RAW (CR2, CR3, NEF, ARW, DNG, RAF, ORF, RW2, PEF).</p></div>
             <div className="grid grid-cols-2 gap-3">
               <div><label className="label-mono mb-1 block" htmlFor="le">Long edge</label>
                 <select id="le" className="input" value={s.longEdge} onChange={(e) => upd({ longEdge: +e.target.value as ExportSettings["longEdge"] })}>
-                  <option value={0}>Full resolution</option><option value={4096}>4096 px</option><option value={3000}>3000 px</option><option value={2048}>2048 px</option></select></div>
-              <div><label className="label-mono mb-1 block" htmlFor="q">JPEG quality · {s.quality}</label><input id="q" type="range" min={60} max={100} value={s.quality} onChange={(e) => upd({ quality: +e.target.value })} /></div>
+                  <option value={0}>Full resolution</option><option value={4096}>4096 px</option><option value={3000}>3000 px</option><option value={2048}>2048 px</option><option value={1600}>1600 px (social)</option></select></div>
+              {EXPORT_FORMATS.find((f) => f.id === s.format)?.lossy !== false
+                ? <div><label className="label-mono mb-1 block" htmlFor="q">Quality · {s.quality}</label><input id="q" type="range" min={60} max={100} value={s.quality} onChange={(e) => upd({ quality: +e.target.value })} /></div>
+                : <div><p className="label-mono mb-1">Quality</p><p className="text-sm text-muted">Lossless</p></div>}
             </div>
             <div><label className="label-mono mb-1 block" htmlFor="fn">File naming template</label><input id="fn" className="input font-mono" value={s.fileNameTemplate} onChange={(e) => upd({ fileNameTemplate: e.target.value })} />
               <p className="mt-1 text-xs text-muted">Tokens {"{event} {seq} {original}"} → <span className="font-mono text-ink">{exampleName(s.fileNameTemplate, ctx.ev.name)}</span></p></div>

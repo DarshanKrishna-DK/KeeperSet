@@ -34,7 +34,7 @@ export function StudioPage() {
   };
 
   const upload = async (list: FileList | File[]) => {
-    const arr = Array.from(list).filter((f) => f.type.startsWith("image/") || /\.(jpe?g|png|webp|tiff?)$/i.test(f.name));
+    const arr = Array.from(list).filter((f) => f.type.startsWith("image/") || /\.(jpe?g|png|webp|tiff?|heic|heif|avif|cr2|cr3|nef|nrw|arw|srf|sr2|dng|raf|orf|rw2|pef|srw|3fr|iiq|erf|kdc|mrw|x3f)$/i.test(f.name));
     if (!arr.length) { setErr("No image files in that selection."); return; }
     setBusy("upload");
     try {
@@ -94,9 +94,9 @@ export function StudioPage() {
             onDrop={(e) => { e.preventDefault(); setDrag(false); upload(e.dataTransfer.files); }}
             className={`mt-4 flex flex-col items-center gap-2 rounded-[22px] border-2 border-dashed p-8 text-center transition-colors ${drag ? "border-coral bg-coral-soft" : "border-line2 bg-paper/60"}`}>
             <p className="text-sm">Drag photos here, or</p>
-            <input ref={input} type="file" multiple accept="image/*" className="sr-only" id="file-in" onChange={(e) => e.target.files && upload(e.target.files)} />
+            <input ref={input} type="file" multiple accept="image/*,.cr2,.cr3,.nef,.nrw,.arw,.srf,.sr2,.dng,.raf,.orf,.rw2,.pef,.srw,.3fr,.iiq,.erf,.kdc,.mrw,.x3f,.heic,.heif,.avif,.tif,.tiff" className="sr-only" id="file-in" onChange={(e) => e.target.files && upload(e.target.files)} />
             <button className="btn btn-dark" disabled={busy === "upload"} onClick={() => input.current?.click()}>{busy === "upload" ? "Uploading…" : "Choose files"}</button>
-            <p className="text-xs text-muted">JPEG, PNG or WebP. Importing is always free.</p>
+            <p className="text-xs text-muted">JPEG, TIFF, PNG, WebP, AVIF or camera RAW (CR2, CR3, NEF, ARW, DNG and more). Importing is always free.</p>
           </div>
           {files.length > 0 && (
             <ul className="mt-4 max-h-48 space-y-1.5 overflow-auto text-sm" aria-live="polite">

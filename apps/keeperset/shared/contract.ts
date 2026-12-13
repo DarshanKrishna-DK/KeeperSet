@@ -97,9 +97,18 @@ export interface EditPreset {
 }
 // Built-in Looks are defined in server/photos and served via GET /api/looks.
 
+export type ExportFormat = "jpeg" | "webp" | "avif" | "png" | "tiff";
+export const EXPORT_FORMATS: { id: ExportFormat; label: string; ext: string; mime: string; lossy: boolean; use: string }[] = [
+  { id: "jpeg", label: "JPEG", ext: "jpg", mime: "image/jpeg", lossy: true, use: "Universal client delivery" },
+  { id: "webp", label: "WebP", ext: "webp", mime: "image/webp", lossy: true, use: "Web and social, about 30 percent smaller" },
+  { id: "avif", label: "AVIF", ext: "avif", mime: "image/avif", lossy: true, use: "Smallest files for modern web" },
+  { id: "png", label: "PNG", ext: "png", mime: "image/png", lossy: false, use: "Lossless, for design teams" },
+  { id: "tiff", label: "TIFF", ext: "tif", mime: "image/tiff", lossy: false, use: "Lossless, for print labs" },
+];
 export interface ExportSettings {
-  longEdge: 0 | 4096 | 3000 | 2048; // 0 = full resolution
-  quality: number; // 60..100 JPEG quality
+  format: ExportFormat; // delivery file format; edits are rendered once and encoded to this
+  longEdge: 0 | 4096 | 3000 | 2048 | 1600; // 0 = full resolution
+  quality: number; // 60..100 quality for JPEG, WebP and AVIF
   fileNameTemplate: string; // tokens {event} {seq} {original} e.g. "{event}_{seq}"
   artist: string; // written to EXIF Artist
   copyright: string; // written to EXIF Copyright, e.g. "© 2026 Northlight Events"

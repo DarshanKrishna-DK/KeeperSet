@@ -11,6 +11,7 @@ import { ORIGINALS_DIR, nowIso, tx } from "../db.ts";
 import type {
   ClientGallery, Decision, EditPreset, EventDetail, EventSummary, Intent, Photo, PhotoAdjust, PhotoGroup,
 } from "../../shared/contract.ts";
+import { EXPORT_FORMATS } from "../../shared/contract.ts";
 import { isPlanActive } from "../billing/ledger.ts";
 import { isAnalyzing, modelLabel, queueAnalysis } from "./analysis.ts";
 import {
@@ -25,6 +26,8 @@ import {
 import { buildQc } from "./qc.ts";
 import { previewFile } from "./render.ts";
 import { CACHE_DIR, fsyncWrite, newId, ownedEvent, ownedPhoto, pipeFile, type Row } from "./util.ts";
+
+const mimeFor = (f: string) => EXPORT_FORMATS.find((x) => x.ext === path.extname(f).slice(1).toLowerCase())?.mime ?? "image/jpeg";
 
 export { startGalleryWatcher };
 
@@ -109,7 +112,7 @@ export function publicGalleryRouter(db: DB): express.Router {
     if (!ev) return res.status(404).json({ error: "not_found" });
     const x = exportsOf(ev.id).find((e) => e.export_id === req.params.exportId);
     if (!x || !x.output_path || !fs.existsSync(x.output_path)) return res.status(404).json({ error: "not_found" });
-    if (req.query.size !== "web") return pipeFile(res, x.output_path, "image/jpeg", { "Cache-Control": "private, max-age=300" });
+    if (req.query.size !== "web") return pipeFile(res, x.output_path, mimeFor(x.output_path), { "Cache-Control": "private, max-age=300" });
     const wm = getExportSettings(db, ev, ev.studio_name).proofWatermark;
     const key = crypto.createHash("sha1").update(`${x.export_id}|${wm}|${fs.statSync(x.output_path).mtimeMs}`).digest("hex").slice(0, 16);
     const file = path.join(CACHE_DIR, `gal-${key}.jpg`);
@@ -149,7 +152,7 @@ export function photosRouter(db: DB): express.Router {
       },
       filename: (_req, file, cb) => cb(null, `${crypto.randomBytes(6).toString("hex")}-${path.basename(file.originalname).replace(/[^\w.\- ]+/g, "_")}`),
     }),
-    limits: { fileSize: 40 * 1024 * 1024, files: 500 },
+    limits: { fileSize: 150 * 1024 * 1024, files: 500 }, // camera RAW files run 25 to 120 MB
   });
 
   // ----- events -----
@@ -401,7 +404,7 @@ export function photosRouter(db: DB): express.Router {
   r.get("/exports/:id/download", wrap((req, res) => {
     const x = ownedExport(req.studioId, String(req.params.id));
     if (!x || x.status !== "succeeded" || !x.output_path || !fs.existsSync(x.output_path)) return res.status(404).json({ error: "not_found" });
-    pipeFile(res, x.output_path, "image/jpeg", { "Content-Disposition": `attachment; filename="${path.basename(x.output_path)}"` });
+    pipeFile(res, x.output_path, mimeFor(x.output_path), { "Content-Disposition": `attachment; filename="${path.basename(x.output_path)}"` });
   }));
   r.get("/events/:id/delivery.zip", wrap((req, res) => {
     const ev = ownedEvent(db, req.studioId, String(req.params.id));

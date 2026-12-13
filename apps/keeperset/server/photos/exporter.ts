@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { DB } from "../db.ts";
 import { EXPORTS_DIR, nowIso, tx } from "../db.ts";
-import { UNIT_PRICE_CENTS } from "../../shared/contract.ts";
+import { EXPORT_FORMATS, UNIT_PRICE_CENTS } from "../../shared/contract.ts";
 import type { ExportBatch, ExportItem, ExportQuote, ExportSettings, ExportStatus, PhotoAdjust } from "../../shared/contract.ts";
 import { recordExportSuccess } from "../billing/ledger.ts";
 import { effectiveEdit, renderEdited } from "./render.ts";
@@ -38,8 +38,9 @@ function outName(db: DB, event: Row, photo: Row, s: ExportSettings, used: Set<st
   const orig = path.parse(photo.filename).name;
   let base = s.fileNameTemplate.replace(/\{event\}/g, slug(event.name)).replace(/\{seq\}/g, String(seq).padStart(4, "0")).replace(/\{original\}/g, orig).replace(/[\\/:*?"<>|]+/g, "_");
   if (!base.trim()) base = `photo_${seq}`;
-  let name = `${base}.jpg`;
-  if (used.has(name.toLowerCase())) name = `${base}_${String(seq).padStart(4, "0")}.jpg`;
+  const ext = (EXPORT_FORMATS.find((f) => f.id === s.format) ?? EXPORT_FORMATS[0]).ext;
+  let name = `${base}.${ext}`;
+  if (used.has(name.toLowerCase())) name = `${base}_${String(seq).padStart(4, "0")}.${ext}`;
   used.add(name.toLowerCase());
   return name;
 }
@@ -51,7 +52,13 @@ async function renderExport(db: DB, studioId: string, exp: Row, photo: Row, even
   let pipe = await renderEdited(photo.original_path, e, settings.longEdge);
   const exif = { IFD0: { ...(settings.artist ? { Artist: settings.artist } : {}), ...(settings.copyright ? { Copyright: settings.copyright } : {}) } };
   pipe = settings.stripLocation ? pipe.withExif(exif) : pipe.keepExif().withExifMerge(exif);
-  const buf = await pipe.toColourspace("srgb").withIccProfile("srgb").jpeg({ quality: settings.quality, mozjpeg: true, chromaSubsampling: "4:2:0" }).toBuffer();
+  pipe = pipe.toColourspace("srgb").withIccProfile("srgb");
+  const q = settings.quality;
+  const buf = await (settings.format === "webp" ? pipe.webp({ quality: q, effort: 4, smartSubsample: true })
+    : settings.format === "avif" ? pipe.avif({ quality: Math.max(30, q - 25), effort: 4 })
+    : settings.format === "png" ? pipe.png({ compressionLevel: 8 })
+    : settings.format === "tiff" ? pipe.tiff({ compression: "lzw", predictor: "horizontal" })
+    : pipe.jpeg({ quality: q, mozjpeg: true, chromaSubsampling: q >= 95 ? "4:4:4" : "4:2:0" })).toBuffer();
   const out = path.join(EXPORTS_DIR, exp.batch_id, name);
   fsyncWrite(out, buf);
   return out;

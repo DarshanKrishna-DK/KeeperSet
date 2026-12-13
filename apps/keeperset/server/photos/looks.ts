@@ -77,7 +77,7 @@ export function adjustFromIntents(intents: Intent[]): PhotoAdjust {
 
 export function defaultExportSettings(studioName: string): ExportSettings {
   return {
-    longEdge: 0, quality: 90, fileNameTemplate: "{event}_{seq}", artist: studioName,
+    format: "jpeg", longEdge: 0, quality: 90, fileNameTemplate: "{event}_{seq}", artist: studioName,
     copyright: `© ${new Date().getFullYear()} ${studioName}`, stripLocation: true, colorSpace: "srgb", proofWatermark: "",
   };
 }
@@ -87,7 +87,8 @@ export function normalizeExportSettings(x: unknown, studioName: string): ExportS
   const d = defaultExportSettings(studioName);
   const le = Number(o.longEdge);
   return {
-    longEdge: ([0, 4096, 3000, 2048] as const).includes(le as 0) ? (le as ExportSettings["longEdge"]) : d.longEdge,
+    format: (["jpeg", "webp", "avif", "png", "tiff"] as const).includes(o.format as "jpeg") ? (o.format as ExportSettings["format"]) : d.format,
+    longEdge: ([0, 4096, 3000, 2048, 1600] as const).includes(le as 0) ? (le as ExportSettings["longEdge"]) : d.longEdge,
     quality: Math.round(clamp(num(o.quality, d.quality), 60, 100)),
     fileNameTemplate: typeof o.fileNameTemplate === "string" && o.fileNameTemplate.trim() ? o.fileNameTemplate.slice(0, 80) : d.fileNameTemplate,
     artist: typeof o.artist === "string" ? o.artist.slice(0, 120) : d.artist,
