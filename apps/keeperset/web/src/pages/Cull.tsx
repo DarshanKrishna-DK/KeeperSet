@@ -47,12 +47,12 @@ function Card({ p, ctx, selected, onToggle, onOpen }: { p: Photo; ctx: Ctx; sele
         </div>
         <p className="line-clamp-2 min-h-[2.4em] text-[12px] leading-snug text-muted" title={p.aiReasons.join(" · ")}>{p.aiReasons[0] ?? p.filename}</p>
         {p.intents.length > 0 && <p className="truncate text-[11px] text-coral-dark">{p.intents.map((i) => i.replace(/_/g, " ")).join(", ")}</p>}
-        <div className="flex gap-1">
+        <div className="grid grid-cols-[1fr_1fr_1fr_auto] gap-1">
           {(["keep", "reject", "hold"] as const).map((d) => (
             <button key={d} aria-pressed={p.decision === d} onClick={() => ctx.decide([p.id], d)}
-              className={`btn btn-sm flex-1 !px-1 ${p.decision === d ? (d === "keep" ? "bg-[#2e8b3a] text-white" : d === "reject" ? "bg-[#c93c3c] text-white" : "bg-[#b8942c] text-white") : "btn-ghost"}`}>{DECISION_LABEL[d]}</button>
+              className={`btn btn-sm min-w-0 !px-1 ${p.decision === d ? (d === "keep" ? "bg-[#2e8b3a] text-white" : d === "reject" ? "bg-[#c93c3c] text-white" : "bg-[#b8942c] text-white") : "btn-ghost"}`}>{DECISION_LABEL[d]}</button>
           ))}
-          <button title="Follow AI" aria-label="Follow AI" disabled={p.decision === null} onClick={() => ctx.decide([p.id], null)} className="btn btn-ghost btn-sm !px-2">AI</button>
+          <button title="Follow AI" aria-label="Follow AI" disabled={p.decision === null} onClick={() => ctx.decide([p.id], null)} className="btn btn-ghost btn-sm min-w-0 !px-2">AI</button>
         </div>
       </div>
     </div>
@@ -164,7 +164,7 @@ export function CullStep({ ctx }: { ctx: Ctx }) {
       <p className="mt-2 text-xs text-muted">Tip: tick checkboxes, shift-click to select a range, or focus a photo and press K / X / H.</p>
 
       {list.length === 0 ? <div className="mt-6"><Empty title="Nothing here">No photos match this filter. That might be good news.</Empty></div> : (
-        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
           {items.map((it) => {
             if (shown >= limit) return null;
             if (it.kind === "photo") { shown++; return card(it.photo); }
@@ -178,9 +178,9 @@ export function CullStep({ ctx }: { ctx: Ctx }) {
                 <div aria-hidden className="absolute inset-0 translate-x-1.5 translate-y-1.5 rounded-[16px] bg-white/70 shadow-soft" />
                 <div aria-hidden className="absolute inset-0 translate-x-0.5 translate-y-0.5 rounded-[16px] bg-white/80" />
                 <div className="relative">{card(best)}
-                  <div className="mt-1 flex gap-1.5">
-                    <button className="btn btn-ghost btn-sm flex-1" onClick={toggleOpen}>Expand {it.photos.length} frames</button>
-                    <button className="btn btn-ghost btn-sm flex-1" onClick={() => ctx.keepBurst(it.groupId)}>Keep burst</button>
+                  <div className="mt-1 grid grid-cols-2 gap-1.5">
+                    <button className="btn btn-ghost btn-sm min-w-0 !px-1" title={`Expand ${it.photos.length} frames`} onClick={toggleOpen}>Expand {it.photos.length}</button>
+                    <button className="btn btn-ghost btn-sm min-w-0 !px-1" onClick={() => ctx.keepBurst(it.groupId)}>Keep all</button>
                   </div>
                 </div>
               </div>
@@ -191,7 +191,7 @@ export function CullStep({ ctx }: { ctx: Ctx }) {
                   <p className="text-sm"><span className="label-mono">Burst · {it.photos.length} frames</span> <span className="text-muted">{g?.reason}</span></p>
                   <div className="flex gap-1.5"><button className="btn btn-ghost btn-sm" onClick={() => ctx.keepBurst(it.groupId)}>Keep whole burst</button><button className="btn btn-ghost btn-sm" onClick={toggleOpen}>Collapse</button></div>
                 </div>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">{it.photos.map(card)}</div>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">{it.photos.map(card)}</div>
               </div>
             );
           })}

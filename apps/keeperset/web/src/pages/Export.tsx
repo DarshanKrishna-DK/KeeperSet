@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ClientGallery, ExportBatch, ExportQuote } from "../../../shared/contract.ts";
 import { ApiError, api, errMsg, money } from "../api.ts";
 import { Link } from "../router.tsx";
-import { Empty, ErrorBox, Mochi, Spinner, usePoll } from "../ui.tsx";
+import { Empty, ErrorBox, Mascot, Spinner, usePoll } from "../ui.tsx";
 import { type Ctx, effective } from "./eventkit.tsx";
 
 const ST: Record<string, string> = { queued: "bg-line text-muted", running: "bg-p-blue text-[#2a3f9e]", succeeded: "bg-p-green text-[#1f6b2a]", failed: "bg-[#fde0e0] text-[#a31616]" };
@@ -57,6 +57,7 @@ export function ExportStep({ ctx }: { ctx: Ctx }) {
           <>
             <p className="font-display mt-2 text-5xl sm:text-6xl">{quote.approvedCount} approved × {money(quote.unitPriceCents)} = <em>max {money(quote.maxCents)}</em></p>
             <p className="mt-2 text-sm text-muted">before tax · {quote.alreadyExported} already exported (free to re-export) · failed exports are never billed{hold > 0 && ` · ${hold} on hold are excluded`}</p>
+            <p className="mt-1 text-sm text-muted">Charged automatically: at US$10 of usage or month end, whichever comes first.</p>
             <div className="mt-5 flex flex-wrap items-center gap-4">
               <button className="btn btn-coral px-6 py-3 text-[15px]" disabled={quote.approvedCount === 0 || batch?.status === "running"} onClick={() => setConfirm(true)}>Export {total} {total === 1 ? "photo" : "photos"}</button>
               <label className="flex items-center gap-2 rounded-full border border-dashed border-line2 px-3 py-1.5 text-xs text-muted"><input type="checkbox" className="h-4 w-4 accent-[#FF5A3C]" checked={sim} onChange={(e) => setSim(e.target.checked)} /> Demo: simulate 1 failed export</label>
@@ -75,8 +76,8 @@ export function ExportStep({ ctx }: { ctx: Ctx }) {
         <div className="card p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="label-mono">Export batch</p>
-              <p className="mt-1 text-sm">{batch.status === "running" ? <span role="status" className="flex items-center gap-2"><span className="pulse-dot h-2 w-2 rounded-full bg-coral" />Exporting… {batch.succeeded + batch.failed}/{batch.items.length}</span> : `${batch.succeeded} succeeded · ${batch.failed} failed · ${batch.billedUnits} billed (${money(batch.billedUnits * (quote?.unitPriceCents ?? 10))})`}</p>
+              <div className="flex items-center gap-3"><Mascot key={`${batch.status}-${batch.failed}`} size={56} action={batch.status === "running" ? "think" : batch.failed > 0 ? "shake" : batch.succeeded > 0 ? "celebrate" : "still"} /><p className="label-mono">Export batch</p></div>
+              <p className="mt-1 text-sm">{batch.status === "running" ? <span role="status" className="flex items-center gap-2"><span className="pulse-dot h-2 w-2 rounded-full bg-coral" />Exporting… {batch.succeeded + batch.failed}/{batch.items.length}</span> : `${batch.succeeded} succeeded · ${batch.failed} failed · ${batch.billedUnits} billed (${money(batch.billedUnits * (quote?.unitPriceCents ?? 5))})`}</p>
             </div>
             <a className="btn btn-dark" href={`/api/events/${id}/delivery.zip`}>Download all (ZIP), free</a>
           </div>
@@ -87,7 +88,7 @@ export function ExportStep({ ctx }: { ctx: Ctx }) {
                 <span className={`pill ${ST[it.status]}`}>{it.status}</span>
                 {it.billed && <span className="pill bg-ink text-white">billed</span>}
                 {it.error && <span className="text-xs text-coral-dark">{it.error}</span>}
-                {it.status === "failed" && <><button className="btn btn-ghost btn-sm" onClick={() => retry(it.id)}>Retry export</button><span className="text-xs text-muted">billed $0.05 only if it succeeds</span></>}
+                {it.status === "failed" && <><button className="btn btn-ghost btn-sm" onClick={() => retry(it.id)}>Retry export</button><span className="text-xs text-muted">billed {money(quote?.unitPriceCents ?? 5)} only if it succeeds</span></>}
                 {it.status === "succeeded" && <button className="btn btn-ghost btn-sm" onClick={() => retry(it.id)}>Re-export (free)</button>}
                 {it.status === "succeeded" && <a className="text-xs text-blue underline" href={`/api/exports/${it.id}/download`}>Download</a>}
               </li>
@@ -128,7 +129,7 @@ export function DeliverStep({ ctx }: { ctx: Ctx }) {
   if (done === 0) return <Empty title="Nothing delivered yet">Export your approved photos first. The client gallery shows only successfully exported photos.</Empty>;
   return (
     <div className="card mx-auto max-w-2xl p-8 text-center">
-      <Mochi size={96} />
+      <Mascot size={96} action="hop" />
       <h2 className="font-display mt-2 text-5xl">{done} {done === 1 ? "photo" : "photos"} ready to deliver</h2>
       {ready === false && <p className="mt-2 rounded-xl bg-p-sand p-2 text-sm">QC still has open items. <button className="underline" onClick={() => ctx.go(3)}>Review the checklist</button></p>}
       {err && <div className="mt-3"><ErrorBox>{err}</ErrorBox></div>}

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Decision, EditPreset, EventDetail, Intent, Photo } from "../../../shared/contract.ts";
 import { ApiError, api, errMsg } from "../api.ts";
 import { Link } from "../router.tsx";
-import { ErrorBox, Mochi, Spinner, usePoll } from "../ui.tsx";
+import { ErrorBox, Mascot, Spinner, usePoll } from "../ui.tsx";
 import { type Ctx, countsOf } from "./eventkit.tsx";
 import { CullStep } from "./Cull.tsx";
 import { LookStep, ReviewStep } from "./Look.tsx";
@@ -10,7 +10,7 @@ import { QcStep } from "./Qc.tsx";
 import { DeliverStep, ExportStep } from "./Export.tsx";
 
 const STEPS = ["Cull", "Look", "Review edits", "QC", "Export & bill", "Deliver"];
-const MOCHI: string[] = [
+const GUIDE: string[] = [
   "Accept my suggestions, then just fix the exceptions. K keep, X reject, H hold.",
   "Pick a Look, nudge the sliders. Everything re-renders live.",
   "Check each kept photo before and after. Tweak any one that needs it.",
@@ -120,8 +120,8 @@ export function EventPage({ id }: { id: string }) {
       </ol>
 
       <div className="mt-4 flex items-center gap-3 text-sm text-muted">
-        <Mochi size={44} float={false} />
-        {running ? <span role="status" className="text-ink">Mochi is sorting {ev.analysis.total} frames… {ev.analysis.done}/{ev.analysis.total}</span> : <span>{ev.photoCount === 0 ? "This event has no photos yet. Go back to the studio to import some." : MOCHI[step]}</span>}
+        <Mascot size={44} action={running ? "think" : "still"} />
+        {running ? <span role="status" className="text-ink">Tofu is sorting {ev.analysis.total} frames… {ev.analysis.done}/{ev.analysis.total}</span> : <span>{ev.photoCount === 0 ? "This event has no photos yet. Go back to the studio to import some." : GUIDE[step]}</span>}
       </div>
       {running && <div className="mt-2 h-2 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div className="h-full bg-coral transition-all" style={{ width: `${pct}%` }} /></div>}
       {err && <div className="mt-3"><ErrorBox retry={load}>{err.msg}</ErrorBox></div>}

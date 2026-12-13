@@ -11,11 +11,20 @@ export function Logo({ className = "" }: { className?: string }) {
   );
 }
 
-export function Mochi({ size = 120, float = true, className = "" }: { size?: number; float?: boolean; className?: string }) {
+export const MASCOT_NAME = "Tofu";
+export type MascotAction = "idle" | "wave" | "hop" | "shake" | "think" | "celebrate" | "still";
+const LOOPING: MascotAction[] = ["idle", "think", "still"];
+
+/** One-shot actions play once, then settle back to a gentle idle. Change the React key to replay one. */
+export function Mascot({ size = 120, action = "idle", className = "" }: { size?: number; action?: MascotAction; className?: string }) {
+  const [settled, setSettled] = useState(false);
+  useEffect(() => { setSettled(false); }, [action]);
+  const shown: MascotAction = !LOOPING.includes(action) && settled ? "idle" : action;
   return (
-    <span className={`relative inline-block overflow-hidden rounded-[40%] ${className}`} style={{ width: size, height: size }}>
-      <img src="/brand/mochi.webp" alt="Mochi, the KeeperSet mascot" width={size} height={size}
-        className={`h-full w-full object-contain ${float ? "egg-float" : ""}`} draggable={false} />
+    <span className={`relative inline-block ${className}`} style={{ width: size, height: size }}>
+      <img src="/brand/tofu.webp" alt={`${MASCOT_NAME}, the KeeperSet mascot`} width={size} height={size}
+        onAnimationEnd={() => { if (!LOOPING.includes(action)) setSettled(true); }}
+        className={`mascot mascot-${shown} h-full w-full object-contain`} draggable={false} />
     </span>
   );
 }
@@ -102,7 +111,7 @@ export function BadgePill({ badge }: { badge: BillingBadge }) {
 export function ErrorBox({ children, retry }: { children: ReactNode; retry?: () => void }) {
   return (
     <div role="alert" className="flex items-start gap-4 rounded-[22px] border border-[#f1c4bb] bg-coral-soft p-4 text-sm text-coral-dark">
-      <Mochi size={44} float={false} />
+      <Mascot size={44} action="shake" />
       <div className="flex-1"><p>{children}</p>{retry && <button onClick={retry} className="btn btn-ghost btn-sm mt-2">Try again</button>}</div>
     </div>
   );
@@ -111,7 +120,7 @@ export function ErrorBox({ children, retry }: { children: ReactNode; retry?: () 
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="card flex flex-col items-center gap-3 px-6 py-10 text-center fade-in">
-      <Mochi size={96} />
+      <Mascot size={96} />
       <h3 className="font-display text-3xl">{title}</h3>
       <div className="max-w-md text-sm text-muted">{children}</div>
     </div>

@@ -1,5 +1,5 @@
 import { Link } from "../router.tsx";
-import { Mochi, Reveal, SectionLabel } from "../ui.tsx";
+import { Mascot, Reveal, SectionLabel } from "../ui.tsx";
 
 function Float({ cls, children }: { cls: string; children: React.ReactNode }) {
   return (
@@ -31,7 +31,7 @@ export function Landing() {
         </div>
         <div className="enter d3 relative mx-auto mt-14 flex h-[300px] max-w-3xl items-center justify-center">
           <div aria-hidden className="absolute h-72 w-72 rounded-full bg-coral-soft blur-2xl" />
-          <Mochi size={260} className="relative" />
+          <Mascot size={260} action="wave" className="relative" />
           <Float cls="left-0 top-6 -rotate-6"><b className="block">Near-duplicates grouped</b><span className="text-muted">One best frame per burst</span></Float>
           <Float cls="right-0 top-14 rotate-3"><b className="block">Blur flagged, you decide</b><span className="text-muted">Never auto-deleted</span></Float>
           <Float cls="bottom-2 left-12 rotate-2 bg-coral-soft"><b className="block text-coral-dark">$0.05 per exported photo</b><span className="text-muted">Failures are free</span></Float>
@@ -63,27 +63,42 @@ export function Landing() {
           <div className="card grid gap-8 p-8 shadow-big md:grid-cols-2 md:p-12">
             <div>
               <p className="font-display text-[clamp(72px,12vw,128px)]">$0.05</p>
-              <p className="text-xl">per approved photo that is successfully exported.</p>
-              <p className="mt-4 text-sm text-muted">Sandbox pricing, billed monthly in arrears through Stripe usage-based billing. UK VAT, where applicable, is added by Stripe.</p>
+              <p className="text-xl">per approved photo that exports successfully.</p>
+              <p className="mt-4 text-sm text-muted">No subscription fee, no minimum, no cap. Your saved card is charged automatically through Stripe: at US$10 of usage or at month end, whichever comes first. Sandbox pricing. Tax, where applicable, is added by Stripe.</p>
               <Link to="/studio" className="btn btn-dark mt-6">Open the studio</Link>
             </div>
             <div className="space-y-5">
               <div className="rounded-[22px] bg-paper p-5">
                 <p className="label-mono">Worked example</p>
-                <p className="mt-2 text-lg">25 approved → <b>max $2.50</b></p>
-                <p className="text-lg">24 exported → <b>$2.40</b> <span className="text-sm text-muted">before tax</span></p>
+                <p className="mt-2 text-lg">25 approved → <b>max $1.25</b></p>
+                <p className="text-lg">24 exported → <b>$1.20</b> <span className="text-sm text-muted">before tax</span></p>
                 <p className="mt-1 text-sm text-muted">One export failed, so that one frame is never billed.</p>
               </div>
               <div>
                 <p className="label-mono mb-2">Always free</p>
                 <ul className="flex flex-wrap gap-2">
-                  {["Previews", "Rejects", "Failed exports", "Re-downloads", "Importing", "AI analysis"].map((x, i) => (
+                  {["Previews", "Rejects", "Failed exports", "Re-exports", "Downloads", "Importing"].map((x, i) => (
                     <li key={x} className={`pill ${["bg-p-blue", "bg-p-green", "bg-p-sand", "bg-p-lilac", "bg-p-sky", "bg-coral-soft"][i]}`}>{x}</li>
                   ))}
                 </ul>
               </div>
             </div>
           </div>
+        </Reveal>
+        <Reveal>
+          <dl className="mt-5 grid gap-4 md:grid-cols-2">
+            {[
+              ["What if I barely use it?", "You pay only for delivered photos. A quiet month with no exports costs nothing, and small amounts are charged at month end."],
+              ["When am I charged?", "Automatically, to the card you saved at checkout: at US$10 of usage or at month end, whichever comes first."],
+              ["What if a payment fails?", "Stripe retries automatically. New exports pause until it is paid, downloads stay free, and you can update your card any time."],
+              ["What is never charged?", "Previews, rejects, failed exports, re-exports and downloads."],
+            ].map(([q, a]) => (
+              <div key={q} className="card p-5">
+                <dt className="font-medium">{q}</dt>
+                <dd className="mt-1 text-sm text-muted">{a}</dd>
+              </div>
+            ))}
+          </dl>
         </Reveal>
       </section>
 

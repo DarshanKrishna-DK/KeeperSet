@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { BillingSummary } from "../../../shared/contract.ts";
 import { ApiError, api, errMsg, fmtDate, fmtDay, money } from "../api.ts";
-import { BadgePill, Empty, ErrorBox, Mochi, Spinner, usePoll } from "../ui.tsx";
+import { BadgePill, Empty, ErrorBox, Mascot, Spinner, usePoll } from "../ui.tsx";
 
 const INV: Record<string, string> = {
   draft: "bg-p-sand text-[#6b5a1f]", open: "bg-coral-soft text-coral-dark", paid: "bg-p-green text-[#1f6b2a]",
@@ -25,6 +25,11 @@ export function BillingPage() {
     try { const { url } = await api.checkout(); window.location.href = url; }
     catch (x) { setMsg(x instanceof ApiError && x.status === 503 ? "Stripe is not configured on this server yet." : errMsg(x)); setBusy(null); }
   };
+  const portal = async () => {
+    setBusy("portal"); setMsg(null);
+    try { const { url } = await api.portal(); window.location.href = url; }
+    catch (x) { setMsg(x instanceof ApiError && x.status === 409 ? "Enroll with Stripe Checkout first." : errMsg(x)); setBusy(null); }
+  };
   const close = async () => {
     setBusy("close"); setMsg(null);
     try { setS(await api.closeCycle()); setMsg("Billing cycle closed in the sandbox. Waiting for Stripe's webhook to confirm the invoice."); }
@@ -47,12 +52,12 @@ export function BillingPage() {
         <>
           <section className={`card mt-8 flex flex-wrap items-center justify-between gap-6 p-6 ${badge === "paid" ? "!bg-p-green" : ""}`}>
             <div className="flex items-center gap-5">
-              {badge === "paid" ? <Mochi size={96} /> : <Mochi size={72} float={false} />}
+              {badge === "paid" ? <Mascot size={96} action="celebrate" /> : <Mascot size={72} action="still" />}
               <div>
                 <p className="label-mono">Plan · {s.studio.name}</p>
                 <div className="mt-2 flex flex-wrap items-center gap-3"><BadgePill badge={s.studio.badge} /><span className="text-sm text-muted">US${(s.unitPriceCents / 100).toFixed(2)} per exported photo</span></div>
                 {s.studio.stripeCustomerId && <p className="mt-2 font-mono text-xs text-muted">{s.studio.stripeCustomerId.slice(0, 8)}…{s.studio.stripeCustomerId.slice(-4)}</p>}
-                {badge === "paid" && <p className="mt-2 text-sm text-[#1f6b2a]">Mochi says: invoice paid. Nice work!</p>}
+                {badge === "paid" && <p className="mt-2 text-sm text-[#1f6b2a]">Tofu says: invoice paid. Nice work!</p>}
                 {badge === "payment_attention" && <p className="mt-2 text-sm text-coral-dark">Stripe reported a payment problem. Open the invoice below to update it.</p>}
               </div>
             </div>
@@ -63,6 +68,45 @@ export function BillingPage() {
             </div>
           </section>
           {syncing && <p className="mt-3 flex items-center gap-2 text-sm text-coral-dark" role="status"><span className="pulse-dot h-2 w-2 rounded-full bg-coral" /> Syncing with Stripe… closing the cycle is disabled until usage is confirmed.</p>}
+
+          {(() => {
+            const enrolled = badge !== "not_enrolled";
+            const rules = s.billingRules;
+            const threshold = rules?.thresholdCents ?? 1000;
+            const pct = Math.min(100, Math.round((s.ledger.estimatedCents / threshold) * 100));
+            const cycleEnd = rules?.nextCycleAt ? fmtDay(rules.nextCycleAt) : null;
+            const attention = badge === "payment_attention" || s.studio.planStatus === "past_due";
+            const portalBtn = enrolled && <button className="btn btn-ghost" disabled={busy === "portal"} onClick={portal}>{busy === "portal" ? "Opening Stripe…" : "Manage card and invoices"}</button>;
+            return (
+              <>
+                {attention && (
+                  <div role="alert" className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-[16px] bg-coral-soft p-4 text-sm text-coral-dark">
+                    <p>Payment failed. Stripe will retry automatically. New exports are paused until it is paid; downloads stay free.</p>
+                    {portalBtn}
+                  </div>
+                )}
+                <section className="card mt-5 p-6">
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                      <p className="label-mono">How you are charged</p>
+                      <h2 className="font-display mt-1 text-3xl">{money(s.unitPriceCents)} per delivered photo</h2>
+                    </div>
+                    {!attention && portalBtn}
+                  </div>
+                  <ul className="mt-3 space-y-1 text-sm text-muted">
+                    <li>Next invoice: when usage reaches {money(threshold)} or {enrolled && cycleEnd ? `on ${cycleEnd}` : "at month end"}, whichever comes first.</li>
+                    {rules?.autoDebit && <li>Charged automatically to your saved card.</li>}
+                  </ul>
+                  <div className="mt-4">
+                    <div className="flex justify-between text-xs text-muted"><span>Estimated unbilled usage</span><span>{money(s.ledger.estimatedCents)} of {money(threshold)}</span></div>
+                    <div className="mt-1 h-2 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Estimated unbilled usage toward the invoice threshold">
+                      <div className="h-full rounded-full bg-coral" style={{ width: `${pct}%` }} />
+                    </div>
+                  </div>
+                </section>
+              </>
+            );
+          })()}
 
           <section className="mt-6 grid gap-5 md:grid-cols-2">
             <div className="card p-6">

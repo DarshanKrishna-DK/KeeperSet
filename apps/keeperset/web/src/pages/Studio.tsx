@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { EventSummary, Studio } from "../../../shared/contract.ts";
 import { api, errMsg, fmtDay } from "../api.ts";
 import { Link, navigate } from "../router.tsx";
-import { BadgePill, Empty, ErrorBox, Mochi, Spinner } from "../ui.tsx";
+import { BadgePill, Empty, ErrorBox, Mascot, Spinner } from "../ui.tsx";
 
 type FileState = { name: string; pct: number; error?: string; done?: boolean };
 
@@ -120,7 +120,7 @@ export function StudioPage() {
         <div className="lg:col-span-2">
           <p className="label-mono mb-3">02 · Events</p>
           {events === null ? <Spinner label="Loading events…" /> : events.length === 0 ? (
-            <Empty title="No events yet">Load the real event shoot (or a synthetic one) to see culling, edits and billing end to end. Mochi will guide you.</Empty>
+            <Empty title="No events yet">Load the real event shoot (or a synthetic one) to see culling, edits and billing end to end. Tofu will guide you.</Empty>
           ) : (
             <ul className="space-y-3">
               {events.map((e) => (
@@ -138,7 +138,7 @@ export function StudioPage() {
           )}
         </div>
       </section>
-      <div className="mt-10 flex items-center gap-3 text-sm text-muted"><Mochi size={48} float={false} /> Sandbox demo: no login needed, your studio is tied to this browser.</div>
+      <div className="mt-10 flex items-center gap-3 text-sm text-muted"><Mascot size={48} action="still" /> Sandbox demo: no login needed, your studio is tied to this browser.</div>
     </div>
   );
 }

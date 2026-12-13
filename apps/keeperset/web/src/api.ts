@@ -69,6 +69,7 @@ export const api = {
   batch: (id: string) => req<ExportBatch>("GET", `/api/export-batches/${id}`),
   retry: (itemId: string) => req<ExportItem>("POST", `/api/exports/${itemId}/retry`, {}),
   checkout: () => req<{ url: string }>("POST", "/api/billing/checkout", {}),
+  portal: () => req<{ url: string }>("POST", "/api/billing/portal", {}),
   summary: () => req<BillingSummary>("GET", "/api/billing/summary"),
   closeCycle: () => req<BillingSummary>("POST", "/api/billing/close-cycle", {}),
   sync: () => req<BillingSummary>("POST", "/api/billing/sync", {}),

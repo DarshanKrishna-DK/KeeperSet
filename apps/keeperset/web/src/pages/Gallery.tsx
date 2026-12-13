@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ApiError, api } from "../api.ts";
-import { Logo, Mochi } from "../ui.tsx";
+import { Logo, Mascot } from "../ui.tsx";
 
 type G = Awaited<ReturnType<typeof api.publicGallery>>;
 
@@ -21,7 +21,7 @@ export function GalleryPage({ token }: { token: string }) {
   }, [open, g]);
   const src = (id: string, size: "web" | "full") => `/api/g/${token}/photos/${id}?size=${size}`;
 
-  if (err) return <div className="mx-auto flex max-w-md flex-col items-center gap-4 px-5 py-24 text-center"><Mochi size={110} /><p className="font-display text-4xl">{err}</p></div>;
+  if (err) return <div className="mx-auto flex max-w-md flex-col items-center gap-4 px-5 py-24 text-center"><Mascot size={110} action="idle" /><p className="font-display text-4xl">{err}</p></div>;
   if (!g) return <p className="p-10 text-center text-sm text-muted" role="status">Loading gallery…</p>;
   const cur = open !== null ? g.photos[open] : null;
   return (
