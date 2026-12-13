@@ -157,7 +157,7 @@ export async function captureTime(file: string): Promise<number | null> {
   }
 }
 
-export type AutoCorrection = { exposure: number; warmth: number; contrast: number; vibrance: number; shadows: number; highlights: number };
+export type AutoCorrection = { v?: number; exposure: number; warmth: number; tint: number; contrast: number; vibrance: number; shadows: number; highlights: number };
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
@@ -173,10 +173,13 @@ const r2 = (x: number) => Math.round(x * 100) / 100;
 export function autoCorrection(data: Buffer | Uint8Array, n: number, exposure: number, mr: number, mb: number): AutoCorrection {
   const stops = clamp(Math.log2(0.45 / Math.max(exposure, 0.03)) * 0.8, -1.5, 1.5);
   const gain = Math.pow(2, stops);
-  let s = 0, s2 = 0, chroma = 0, hi = 0, lo = 0;
+  let s = 0, s2 = 0, chroma = 0, hi = 0, lo = 0, sr = 0, sg = 0, sb = 0, nn = 0;
   for (let i = 0, o = 0; i < n; i++, o += 3) {
     const r = data[o], g = data[o + 1], b = data[o + 2];
     const y0 = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    const c = (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
+    // colour cast is measured on near-neutral midtones only (walls, shirts, ceilings): LED screens, stage lights and clipped areas would fool it
+    if (c < 0.3 && y0 > 0.08 && y0 < 0.92) { sr += r; sg += g; sb += b; nn++; }
     const y = Math.min(1, y0 * gain); // tonal spread is judged after the exposure fix
     s += y; s2 += y * y;
     chroma += (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
@@ -185,9 +188,15 @@ export function autoCorrection(data: Buffer | Uint8Array, n: number, exposure: n
   }
   const mean = s / n, sd = Math.sqrt(Math.max(0, s2 / n - mean * mean));
   const mc = chroma / n, hiF = hi / n, loF = lo / n;
+  // Green/magenta cast (stage LEDs, fluorescent tubes): grey-world on the green channel, corrected only part way so skin never turns green
+  const useN = nn >= n * 0.05; // too few neutral pixels: fall back to the whole frame
+  const [cr, cg, cb] = useN ? [sr / nn, sg / nn, sb / nn] : [mr, (exposure * 255 - 0.299 * mr - 0.114 * mb) / 0.587, mb];
+  const cast = (cg - (cr + cb) / 2) / Math.max((cr + cg + cb) / 3, 1);
   return {
+    v: 2, // bump when the method changes so older photos are re-measured
     exposure: r2(stops),
-    warmth: r2(clamp(((mb - mr) / Math.max(mr + mb, 1)) * 4, -1, 1) * 0.8),
+    warmth: r2(clamp(((cb - cr) / Math.max(cr + cb, 1)) * 4, -1, 1) * 0.8),
+    tint: r2(clamp(cast * 6, -0.6, 0.6)),
     contrast: r2(clamp(((0.21 - sd) / 0.21) * 0.6, -0.25, 0.4)),
     vibrance: r2(clamp(((0.2 - mc) / 0.2) * 0.5, -0.2, 0.35)),
     highlights: r2(-clamp((hiF - 0.01) * 10, 0, 0.6)),
@@ -427,7 +436,7 @@ export { adjustFromIntents };
 
 /** Photos analysed before per-photo contrast/colour/clipping existed get those values filled in, in the background. */
 export async function backfillAutoCorrection(db: DB): Promise<number> {
-  const rows = db.prepare("SELECT id, original_path FROM photos WHERE auto_json IS NOT NULL AND auto_json NOT LIKE '%contrast%'").all() as Row[];
+  const rows = db.prepare(`SELECT id, original_path FROM photos WHERE auto_json IS NOT NULL AND auto_json NOT LIKE '%"v":2%'`).all() as Row[];
   const upd = db.prepare("UPDATE photos SET auto_json = ? WHERE id = ?");
   let done = 0;
   for (const r of rows) {

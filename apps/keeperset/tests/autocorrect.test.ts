@@ -28,6 +28,15 @@ describe("per-photo auto-correction", () => {
     expect(a.exposure).toBeGreaterThan(0);
     expect(a.warmth).toBeLessThan(0);
   });
+  it("adds green to a magenta stage-light cast, and removes green from a fluorescent cast, only part way", () => {
+    const magenta = img(1000, (i) => [150 + (i % 30), 90 + (i % 30), 150 + (i % 30)]);
+    expect(magenta.tint).toBeLessThan(0); // negative tint adds green
+    expect(magenta.tint).toBeGreaterThanOrEqual(-0.6);
+    const green = img(1000, (i) => [100 + (i % 30), 140 + (i % 30), 100 + (i % 30)]);
+    expect(green.tint).toBeGreaterThan(0);
+    const neutral = img(1000, (i) => { const v = 60 + (i % 120); return [v, v, v]; });
+    expect(neutral.tint).toBe(0);
+  });
   it("is applied on top of the Look only when auto-correct is on, and old analyses still work", () => {
     const look = { ...parsePreset(null), contrast: 0.1, vibrance: 0.1 };
     const on = effectiveEdit({ ...look, autoCorrect: true }, {}, { exposure: 0.5, warmth: 0, contrast: 0.2, vibrance: 0.1, shadows: 0.1, highlights: -0.2 });

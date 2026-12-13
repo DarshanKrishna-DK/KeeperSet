@@ -7,7 +7,7 @@ import type { EditPreset, PhotoAdjust } from "../../shared/contract.ts";
 import { CACHE_DIR, clamp, fsyncWrite } from "./util.ts";
 
 // Older analyses stored only exposure and warmth; the other per-photo fields default to 0.
-export interface Auto { exposure: number; warmth: number; contrast?: number; vibrance?: number; shadows?: number; highlights?: number }
+export interface Auto { exposure: number; warmth: number; tint?: number; contrast?: number; vibrance?: number; shadows?: number; highlights?: number }
 export interface Edit {
   stops: number; warmth: number; tint: number; contrast: number; highlights: number; shadows: number;
   saturation: number; vibrance: number; bw: boolean; nr: number; sharpen: number; straighten: number; cropScale: number;
@@ -20,7 +20,7 @@ export function effectiveEdit(preset: EditPreset, adjust: PhotoAdjust, auto: Aut
   return {
     stops: clamp(preset.exposure + (adjust.exposure ?? 0) + a.exposure, -3, 3),
     warmth: clamp(preset.warmth + (adjust.warmth ?? 0) + a.warmth, -1.5, 1.5),
-    tint: preset.tint,
+    tint: clamp(preset.tint + (a.tint ?? 0), -1, 1),
     contrast: clamp(preset.contrast + (adjust.contrast ?? 0) + (a.contrast ?? 0), -1, 1),
     highlights: clamp(preset.highlights + (a.highlights ?? 0), -1, 1),
     shadows: clamp(preset.shadows + (a.shadows ?? 0), -1, 1),
