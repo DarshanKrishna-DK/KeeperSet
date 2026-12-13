@@ -1,0 +1,33 @@
+# KeeperSet on Render (Stripe sandbox demo).
+# Secrets are NOT stored here: set STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET in the Render dashboard.
+services:
+  - type: web
+    name: keeperset
+    runtime: node
+    plan: standard
+    region: singapore
+    branch: buildathon/keeperset
+    rootDir: apps/keeperset
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    disk:
+      name: keeperset-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: DATA_DIR
+        value: /var/data
+      - key: LOCAL_MODEL
+        value: "on"
+      - key: PUBLIC_BASE_URL
+        value: https://keeperset.onrender.com
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false

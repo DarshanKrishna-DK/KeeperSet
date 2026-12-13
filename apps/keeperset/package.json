@@ -1,0 +1,46 @@
+{
+  "name": "keeperset",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env.local --import tsx server/index.ts",
+    "dev:web": "vite --config web/vite.config.ts",
+    "build": "vite build --config web/vite.config.ts",
+    "start": "node --import tsx server/index.ts",
+    "test": "vitest run",
+    "stripe:setup": "node --env-file-if-exists=.env.local --import tsx scripts/stripe-setup.ts",
+    "samples": "node --import tsx scripts/make-samples.ts"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^3.8.1",
+    "express": "^5.1.0",
+    "fflate": "^0.8.2",
+    "multer": "^2.0.2",
+    "sharp": "^0.34.4",
+    "stripe": "^20.0.0",
+    "tsx": "^4.20.0",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@fontsource-variable/inter": "^5.2.0",
+    "@fontsource-variable/jetbrains-mono": "^5.2.0",
+    "@fontsource/instrument-serif": "^5.2.0",
+    "@tailwindcss/vite": "^4.1.0",
+    "@types/express": "^5.0.0",
+    "@types/multer": "^2.0.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "tailwindcss": "^4.1.0",
+    "typescript": "^5.9.0",
+    "vite": "^7.1.0",
+    "vitest": "^3.2.0"
+  }
+}

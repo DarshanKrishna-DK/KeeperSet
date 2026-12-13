@@ -1,0 +1,36 @@
+# --- Local-only inputs (never commit) ---
+/docs/
+/Gallery/
+/reference-picfind/
+/.claude/
+/.agents/
+
+# --- Secrets and local env files ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+stripe-cli*.toml
+
+# --- Dependencies and build outputs ---
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+.vite/
+
+# --- Local data: databases, uploads, exports, model cache ---
+.data/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# --- OS / editor / logs ---
+.DS_Store
+Thumbs.db
+*.log
