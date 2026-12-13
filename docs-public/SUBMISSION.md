@@ -6,11 +6,11 @@
 
 ## Product
 
-KeeperSet takes an event photo shoot from memory card to client gallery in one tool: import, AI assisted cull, hold with intents, edit Looks, review, QC, export and deliver. A studio pays **US$0.10 per approved photo that is successfully exported**, once per studio, event and source photo. Previews, rejects, failed exports, re-exports and downloads are free.
+KeeperSet takes an event photo shoot from memory card to client gallery in one tool: import, AI assisted cull, hold with intents, edit Looks, review, QC, export and deliver. A studio pays **US$0.05 per approved photo that is successfully exported**, once per studio, event and source photo, with no cap, no minimum and no subscription fee. Previews, rejects, failed exports, re-exports and downloads are free. Stripe invoices at US$10 of unbilled usage or at month end, whichever comes first, and charges the saved card.
 
 ## Buyer outside India
 
-Target buyer: UK event photography studio (persona). It shoots conferences, galas and weddings, handles hundreds to thousands of frames per event, and today pays retainers or juggles separate culling, editing and delivery tools. Usage based pricing in US dollars matches how it wants to pay: only for finished, delivered work. There are no real customers yet.
+Target buyer: event photography studios anywhere in the world. KeeperSet is built in India and sold in one US dollar price to studios abroad; the sample studio is Northlight Events in London. A studio like this shoots conferences, galas and weddings, handles hundreds to thousands of frames per event, and today pays retainers or juggles separate culling, editing and delivery tools. Usage based pricing in US dollars matches how it wants to pay: only for finished, delivered work. There are no real customers yet.
 
 ## AI work that is real
 

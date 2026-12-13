@@ -12,9 +12,9 @@ Everything runs on a Stripe sandbox. No real money moves. Test card: `4242 4242 
 6. **Hold with an intent.** On a frame you are unsure about, choose **Hold** and attach an intent such as "brighten" or "ask client". Held frames are not exported or billed.
 7. **Look.** Open the Look page. Move the exposure and warmth sliders and watch the before and after preview change.
 8. **QC.** Open QC and clear the checklist items (resolve holds, acknowledge blur flagged keeps).
-9. **Export and bill.** Open Export. The quote shows a maximum of **US$2.50** for 25 approved photos. Tick **Demo: simulate 1 failed export** and start the export.
+9. **Export and bill.** Open Export. The quote shows a maximum of **US$1.25** for 25 approved photos. Tick **Demo: simulate 1 failed export** and start the export.
 10. **Result.** 24 succeeded and 1 failed. The failed one is free. Click **Retry** on a succeeded item to show that the ledger stays at **24**, because a photo is billed once per studio and event.
-11. **Billing page.** The ledger shows **US$2.40** (24 units). You will first see **Syncing with Stripe**, then Stripe confirms **24** meter units.
+11. **Billing page.** The ledger shows **US$1.20** (24 units). You will first see **Syncing with Stripe**, then Stripe confirms **24** meter units.
 12. **Close the cycle.** Click **Close billing cycle now (sandbox)**. It is disabled until Stripe confirms the usage, on purpose.
 13. **Invoice paid by webhook.** The invoice appears, a signed `invoice.paid` webhook arrives, and the badge turns **Paid**. The recent webhooks list shows the event.
 14. **Hosted invoice.** Click the hosted invoice link to open the Stripe invoice page.

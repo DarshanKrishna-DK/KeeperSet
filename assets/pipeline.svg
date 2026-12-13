@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300" role="img" aria-label="KeeperSet pipeline: import, cull, auto edit, review, QC, export, bill, deliver. Automatic by default; the photographer reviews and reworks.">
+  <style>
+    .t{font-family:Georgia,serif}
+    .s{font-family:Arial,Helvetica,sans-serif}
+    @keyframes run{0%{transform:translateX(0);opacity:0}6%{opacity:1}94%{opacity:1}100%{transform:translateX(1003px);opacity:0}}
+    @keyframes glow{0%,100%{opacity:.35}50%{opacity:1}}
+    .dot{animation:run 8s linear infinite}
+    .g{animation:glow 2.4s ease-in-out infinite}
+  </style>
+  <rect width="1200" height="300" rx="18" fill="#111110"/>
+  <text class="t" x="600" y="52" text-anchor="middle" font-size="30" fill="#F0EEEA">From memory card to client gallery</text>
+  <text class="s" x="600" y="82" text-anchor="middle" font-size="15" fill="#F0EEEA" opacity="0.7">Automatic by default. The photographer only reviews and reworks. Only a delivered photo costs money.</text>
+
+  <line x1="106" y1="168" x2="1094" y2="168" stroke="#F0EEEA" stroke-opacity="0.18" stroke-width="2" stroke-dasharray="4 6"/>
+  <circle class="dot" cx="106" cy="168" r="7" fill="#FF5A3C"/>
+
+  <g class="s">
+    <g transform="translate(44,112)">
+      <rect width="124" height="112" rx="12" fill="#1D1D1B" stroke="#F0EEEA" stroke-opacity="0.18"/>
+      <text x="14" y="26" font-size="12" fill="#FF5A3C" font-weight="700">01</text>
+      <text x="14" y="50" font-size="17" fill="#F0EEEA" font-weight="700">Import</text>
+      <text x="14" y="72" font-size="11.5" fill="#F0EEEA" opacity="0.65">RAW, HEIF, JPEG</text>
+      <text x="14" y="88" font-size="11.5" fill="#F0EEEA" opacity="0.65">dedupe by content</text>
+    </g>
+    <g transform="translate(185,112)">
+      <rect width="124" height="112" rx="12" fill="#1D1D1B" stroke="#F0EEEA" stroke-opacity="0.18"/>
+      <text x="14" y="26" font-size="12" fill="#FF5A3C" font-weight="700">02</text>
+      <text x="14" y="50" font-size="17" fill="#F0EEEA" font-weight="700">Cull</text>
+      <text x="14" y="72" font-size="11.5" fill="#F0EEEA" opacity="0.65">blur, bursts,</text>
+      <text x="14" y="88" font-size="11.5" fill="#F0EEEA" opacity="0.65">best frame picked</text>
+    </g>
+    <g transform="translate(326,112)">
+      <rect width="124" height="112" rx="12" fill="#1D1D1B" stroke="#F0EEEA" stroke-opacity="0.18"/>
+      <text x="14" y="26" font-size="12" fill="#FF5A3C" font-weight="700">03</text>
+      <text x="14" y="50" font-size="17" fill="#F0EEEA" font-weight="700">Auto edit</text>
+      <text x="14" y="72" font-size="11.5" fill="#F0EEEA" opacity="0.65">exposure, cast,</text>
+      <text x="14" y="88" font-size="11.5" fill="#F0EEEA" opacity="0.65">grade per photo</text>
+    </g>
+    <g transform="translate(467,112)">
+      <rect width="124" height="112" rx="12" fill="#FF5A3C"/>
+      <text x="14" y="26" font-size="12" fill="#111110" font-weight="700">04</text>
+      <text x="14" y="50" font-size="17" fill="#111110" font-weight="700">Review</text>
+      <text x="14" y="72" font-size="11.5" fill="#111110">check and rework</text>
+      <text x="14" y="88" font-size="11.5" fill="#111110">on one screen</text>
+    </g>
+    <g transform="translate(608,112)">
+      <rect width="124" height="112" rx="12" fill="#1D1D1B" stroke="#F0EEEA" stroke-opacity="0.18"/>
+      <text x="14" y="26" font-size="12" fill="#FF5A3C" font-weight="700">05</text>
+      <text x="14" y="50" font-size="17" fill="#F0EEEA" font-weight="700">QC</text>
+      <text x="14" y="72" font-size="11.5" fill="#F0EEEA" opacity="0.65">checklist must</text>
+      <text x="14" y="88" font-size="11.5" fill="#F0EEEA" opacity="0.65">clear to deliver</text>
+    </g>
+    <g transform="translate(749,112)">
+      <rect width="124" height="112" rx="12" fill="#1D1D1B" stroke="#F0EEEA" stroke-opacity="0.18"/>
+      <text x="14" y="26" font-size="12" fill="#FF5A3C" font-weight="700">06</text>
+      <text x="14" y="50" font-size="17" fill="#F0EEEA" font-weight="700">Export</text>
+      <text x="14" y="72" font-size="11.5" fill="#F0EEEA" opacity="0.65">JPEG, WebP, AVIF,</text>
+      <text x="14" y="88" font-size="11.5" fill="#F0EEEA" opacity="0.65">PNG, TIFF</text>
+    </g>
+    <g transform="translate(890,112)">
+      <rect width="124" height="112" rx="12" fill="#1D1D1B" stroke="#FF5A3C" stroke-opacity="0.8"/>
+      <text x="14" y="26" font-size="12" fill="#FF5A3C" font-weight="700">07</text>
+      <text x="14" y="50" font-size="17" fill="#F0EEEA" font-weight="700">Bill</text>
+      <text x="14" y="72" font-size="11.5" fill="#F0EEEA" opacity="0.65">Stripe meter,</text>
+      <text x="14" y="88" font-size="11.5" fill="#F0EEEA" opacity="0.65">US$0.05 a photo</text>
+    </g>
+    <g transform="translate(1031,112)">
+      <rect width="124" height="112" rx="12" fill="#1D1D1B" stroke="#F0EEEA" stroke-opacity="0.18"/>
+      <text x="14" y="26" font-size="12" fill="#FF5A3C" font-weight="700">08</text>
+      <text x="14" y="50" font-size="17" fill="#F0EEEA" font-weight="700">Deliver</text>
+      <text x="14" y="72" font-size="11.5" fill="#F0EEEA" opacity="0.65">client gallery,</text>
+      <text x="14" y="88" font-size="11.5" fill="#F0EEEA" opacity="0.65">favourites</text>
+    </g>
+  </g>
+
+  <g class="s" font-size="12">
+    <circle class="g" cx="452" cy="262" r="5" fill="#F0EEEA" opacity="0.6"/>
+    <text x="464" y="266" fill="#F0EEEA" opacity="0.75">automatic</text>
+    <circle cx="560" cy="262" r="5" fill="#FF5A3C"/>
+    <text x="572" y="266" fill="#F0EEEA" opacity="0.75">you check</text>
+    <rect x="660" y="256" width="12" height="12" rx="3" fill="none" stroke="#FF5A3C"/>
+    <text x="680" y="266" fill="#F0EEEA" opacity="0.75">Stripe</text>
+  </g>
+</svg>
