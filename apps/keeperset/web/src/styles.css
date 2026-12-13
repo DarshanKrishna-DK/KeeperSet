@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #F0EEEA;
+  --color-ink: #111110;
+  --color-ink2: #161615;
+  --color-muted: #66635D;
+  --color-muted2: #8F8B84;
+  --color-line: #E6E3DD;
+  --color-line2: #DCD8D0;
+  --color-coral-soft: #FFE6DF;
+  --color-coral: #FF5A3C;
+  --color-coral-dark: #C73A1F;
+  --color-p-blue: #E8ECFF;
+  --color-p-green: #E6F3E4;
+  --color-p-sand: #F6EFDC;
+  --color-p-lilac: #F1E4F6;
+  --color-p-sky: #E3EEF6;
+  --color-blue: #2F6BFF;
+  --font-serif: "Instrument Serif", ui-serif, Georgia, serif;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --shadow-soft: 0 1px 2px rgba(17,17,16,.05), 0 18px 40px -18px rgba(17,17,16,.22);
+  --shadow-big: 0 40px 80px -36px rgba(17,17,16,.4);
+}
+
+html { background: var(--color-paper); scroll-behavior: smooth; }
+body { margin: 0; font-family: var(--font-sans); color: var(--color-ink); background: var(--color-paper); -webkit-font-smoothing: antialiased; }
+:focus-visible { outline: 2px solid var(--color-blue); outline-offset: 2px; border-radius: 8px; }
+
+@keyframes enter { from { opacity: 0; transform: translateY(14px); } }
+@keyframes fade-in { from { opacity: 0; transform: translateY(4px); } }
+@keyframes egg-float { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-12px) rotate(4deg); } }
+@keyframes egg-shine { 0% { transform: translateX(-120%) skewX(-18deg); } 60%, 100% { transform: translateX(220%) skewX(-18deg); } }
+@keyframes pulse-dot { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+
+.enter { animation: enter .9s cubic-bezier(.22,1,.36,1) both; }
+.d1 { animation-delay: .25s; } .d2 { animation-delay: .34s; } .d3 { animation-delay: .43s; }
+.fade-in { animation: fade-in .4s ease both; }
+.egg-float { animation: egg-float 5s ease-in-out infinite; transform-origin: 50% 90%; }
+.egg-shine::after { content: ""; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); animation: egg-shine 5.5s ease-in-out infinite; pointer-events: none; }
+.pulse-dot { animation: pulse-dot 1.2s ease-in-out infinite; }
+
+.reveal { opacity: 0; transform: translateY(18px); transition: opacity .8s cubic-bezier(.22,1,.36,1), transform .8s cubic-bezier(.22,1,.36,1); }
+.reveal.in { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .enter, .fade-in, .egg-float, .egg-shine::after, .pulse-dot { animation: none !important; }
+  .reveal { opacity: 1; transform: none; transition: none; }
+  html { scroll-behavior: auto; }
+}
+
+.font-display { font-family: var(--font-serif); letter-spacing: -0.02em; line-height: .95; font-weight: 400; }
+.label-mono { font-family: var(--font-mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--color-muted); }
+.card { background: rgba(255,255,255,.9); border: 1px solid #fff; border-radius: 28px; box-shadow: var(--shadow-soft); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; border-radius: 999px; padding: .65rem 1.2rem; font-size: 14px; font-weight: 500; transition: background .2s, transform .2s, opacity .2s; cursor: pointer; white-space: nowrap; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn-dark { background: var(--color-ink); color: #fff; }
+.btn-dark:hover:not(:disabled) { background: #2a2a28; }
+.btn-coral { background: var(--color-coral); color: #fff; }
+.btn-coral:hover:not(:disabled) { background: var(--color-coral-dark); }
+.btn-ghost { background: #fff; color: var(--color-ink); border: 1px solid var(--color-line2); }
+.btn-ghost:hover:not(:disabled) { background: #f8f6f2; }
+.btn-sm { padding: .35rem .8rem; font-size: 12.5px; }
+.pill { display: inline-flex; align-items: center; gap: .35rem; border-radius: 999px; padding: .15rem .6rem; font-size: 12px; font-weight: 500; }
+.input { border: 1px solid var(--color-line2); background: #fff; border-radius: 12px; padding: .6rem .8rem; font-size: 14px; width: 100%; }
+input[type=range] { accent-color: var(--color-coral); width: 100%; }

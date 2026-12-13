@@ -118,7 +118,7 @@ export interface QcReport {
 
 export interface ClientGallery {
   token: string; // unguessable share token
-  url: string; // /g/:token — public, read-only, shows ONLY successfully exported photos of the event
+  url: string; // /g/:token (public, read-only, shows ONLY successfully exported photos of the event)
   eventId: string;
   createdAt: string;
 }
