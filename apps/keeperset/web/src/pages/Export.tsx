@@ -87,7 +87,7 @@ export function ExportStep({ ctx }: { ctx: Ctx }) {
                 <span className={`pill ${ST[it.status]}`}>{it.status}</span>
                 {it.billed && <span className="pill bg-ink text-white">billed</span>}
                 {it.error && <span className="text-xs text-coral-dark">{it.error}</span>}
-                {it.status === "failed" && <><button className="btn btn-ghost btn-sm" onClick={() => retry(it.id)}>Retry export</button><span className="text-xs text-muted">billed $0.10 only if it succeeds</span></>}
+                {it.status === "failed" && <><button className="btn btn-ghost btn-sm" onClick={() => retry(it.id)}>Retry export</button><span className="text-xs text-muted">billed $0.05 only if it succeeds</span></>}
                 {it.status === "succeeded" && <button className="btn btn-ghost btn-sm" onClick={() => retry(it.id)}>Re-export (free)</button>}
                 {it.status === "succeeded" && <a className="text-xs text-blue underline" href={`/api/exports/${it.id}/download`}>Download</a>}
               </li>

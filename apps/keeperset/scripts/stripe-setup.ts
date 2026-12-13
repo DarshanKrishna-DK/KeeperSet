@@ -3,7 +3,7 @@
 // Prints only object IDs and livemode. Never prints keys or webhook secrets.
 import fs from "node:fs";
 import path from "node:path";
-import { getStripe, ensureSandbox, keyProblem, findMeterId, findPriceId, PRICE_LOOKUP_KEY, METER_DISPLAY_NAME, PRODUCT_NAME, WEBHOOK_EVENTS } from "../server/billing/stripe.ts";
+import { getStripe, ensureSandbox, keyProblem, findMeterId, findPriceId, PRICE_LOOKUP_KEY, LEGACY_PRICE_LOOKUP_KEYS, METER_DISPLAY_NAME, PRODUCT_NAME, WEBHOOK_EVENTS } from "../server/billing/stripe.ts";
 import { METER_EVENT_NAME } from "../server/billing/ledger.ts";
 import { UNIT_PRICE_CENTS } from "../shared/contract.ts";
 
@@ -48,10 +48,23 @@ async function main() {
       recurring: { interval: "month", usage_type: "metered", meter: meterId },
       lookup_key: PRICE_LOOKUP_KEY,
       transfer_lookup_key: true,
-      nickname: "US$0.10 per approved exported photo",
-    });
+      nickname: `US$${(UNIT_PRICE_CENTS / 100).toFixed(2)} per approved exported photo`,
+    }, { idempotencyKey: `ks_setup_price_${PRICE_LOOKUP_KEY}` });
     priceId = price.id;
     console.log(`price created: ${priceId} product=${product.id} livemode=${price.livemode}`);
+  }
+
+  // Move sandbox subscriptions still on a legacy price to the current one, so the app quote and Stripe agree.
+  const legacy = await stripe.prices.list({ lookup_keys: LEGACY_PRICE_LOOKUP_KEYS, limit: 10 });
+  const legacyIds = new Set(legacy.data.map((p) => p.id));
+  if (legacyIds.size && priceId) {
+    for await (const sub of stripe.subscriptions.list({ status: "active", limit: 100 })) {
+      for (const item of sub.items.data) {
+        if (!legacyIds.has(item.price.id)) continue;
+        await stripe.subscriptions.update(sub.id, { items: [{ id: item.id, price: priceId }], proration_behavior: "none" });
+        console.log(`subscription ${sub.id}: moved ${item.price.id} -> ${priceId}`);
+      }
+    }
   }
 
   const webhookBase = arg("--webhook");

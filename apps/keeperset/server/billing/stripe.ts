@@ -2,7 +2,9 @@
 import Stripe from "stripe";
 import { METER_EVENT_NAME } from "./ledger.ts";
 
-export const PRICE_LOOKUP_KEY = "keeperset_export_usd_010";
+export const PRICE_LOOKUP_KEY = "keeperset_export_usd_005";
+/** Earlier sandbox price; subscriptions on it are moved to PRICE_LOOKUP_KEY by the setup script. */
+export const LEGACY_PRICE_LOOKUP_KEYS = ["keeperset_export_usd_010"];
 export const METER_DISPLAY_NAME = "KeeperSet exported photos";
 export const PRODUCT_NAME = "KeeperSet: approved photo export";
 export const WEBHOOK_EVENTS = [

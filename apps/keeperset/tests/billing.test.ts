@@ -60,7 +60,7 @@ describe("ledger: once per studio + event + source", () => {
     for (let i = 1; i <= 24; i++) expect(exportOk(i).unitCreated).toBe(true);
     expect(count("SELECT COUNT(*) n FROM billable_units")).toBe(24);
     expect(count("SELECT COUNT(*) n FROM meter_outbox")).toBe(24);
-    expect(ledger.ledgerSummary(db, STUDIO)).toEqual({ unitsThisCycle: 24, estimatedCents: 240, outboxPending: 24, outboxSent: 0 });
+    expect(ledger.ledgerSummary(db, STUDIO)).toEqual({ unitsThisCycle: 24, estimatedCents: 120, outboxPending: 24, outboxSent: 0 });
 
     // Retry of an already-billed export, a duplicate worker, and a re-export in a new batch: no new units.
     expect(exportOk(3).unitCreated).toBe(false);
@@ -74,7 +74,7 @@ describe("ledger: once per studio + event + source", () => {
     expect(exportOk(25, "ex_25_again").unitCreated).toBe(false);
     expect(count("SELECT COUNT(*) n FROM billable_units")).toBe(25);
     expect(count("SELECT COUNT(*) n FROM meter_outbox")).toBe(25);
-    expect(ledger.ledgerSummary(db, STUDIO).estimatedCents).toBe(250);
+    expect(ledger.ledgerSummary(db, STUDIO).estimatedCents).toBe(125);
     const ids = db.prepare("SELECT identifier FROM meter_outbox").all() as { identifier: string }[];
     expect(new Set(ids.map((r) => r.identifier)).size).toBe(25);
     expect(ids.every((r) => r.identifier.startsWith("ks_unit_bu_"))).toBe(true);

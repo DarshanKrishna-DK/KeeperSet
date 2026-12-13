@@ -3,7 +3,7 @@
 // Identity: no login. The server issues an httpOnly cookie `ks_studio` holding a random studio id
 // on first call to POST /api/studio (or any /api call without it). Every request is scoped to that studio.
 
-export const UNIT_PRICE_CENTS = 10; // US$0.10 per approved, successfully exported photo (sandbox pricing)
+export const UNIT_PRICE_CENTS = 5; // US$0.05 per approved, successfully exported photo. No cap, no minimum.
 
 // "hold" = photographer is not ready to keep/reject but has an intent for it (see Intent). Held photos are
 // never exported or billed until resolved to keep.

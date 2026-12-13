@@ -88,16 +88,16 @@ describe("export + billing", () => {
   it("exports 25 approved with 1 simulated failure: 24 succeed, retries never double-bill", async () => {
     // not enrolled yet -> 409
     const q0 = (await h.call("GET", `/api/events/${eventId}/export-quote`)).json;
-    expect(q0).toMatchObject({ approvedCount: 25, alreadyExported: 0, maxCents: 250 });
-    expect((await h.call("POST", `/api/events/${eventId}/export-batches`, { approvedMaxCents: 250 })).status).toBe(409);
+    expect(q0).toMatchObject({ approvedCount: 25, alreadyExported: 0, maxCents: 125 });
+    expect((await h.call("POST", `/api/events/${eventId}/export-batches`, { approvedMaxCents: 125 })).status).toBe(409);
     h.activate();
     // stale quote -> 422
-    const stale = await h.call("POST", `/api/events/${eventId}/export-batches`, { approvedMaxCents: 240 });
+    const stale = await h.call("POST", `/api/events/${eventId}/export-batches`, { approvedMaxCents: 120 });
     expect(stale.status).toBe(422);
     expect(stale.json.error).toBe("quote_changed");
     await h.call("PUT", `/api/events/${eventId}/export-settings`, { copyright: "© 2026 Northlight Test", artist: "Test Artist", quality: 85, longEdge: 2048, fileNameTemplate: "{event}_{seq}" });
 
-    const created = await h.call("POST", `/api/events/${eventId}/export-batches`, { approvedMaxCents: 250, simulateFailures: 1 });
+    const created = await h.call("POST", `/api/events/${eventId}/export-batches`, { approvedMaxCents: 125, simulateFailures: 1 });
     expect(created.status).toBe(201);
     const { waitForBatch, getBatch } = await import("../server/photos/exporter.ts");
     const b = await waitForBatch(h.db, created.json.id);

@@ -23,7 +23,7 @@ export function Landing() {
           Keep the keepers.<br /><em>Pay for what you deliver.</em>
         </h1>
         <p className="enter d2 mx-auto mt-6 max-w-xl text-lg text-muted">
-          Built for event photographers. Cull a wedding in minutes, edit the set in one pass, and pay US$0.10 only for approved photos that export successfully.
+          Built for event photographers. Cull a wedding in minutes, edit the set in one pass, and pay US$0.05 only for approved photos that export successfully.
         </p>
         <div className="enter d3 mt-8 flex flex-wrap items-center justify-center gap-3">
           <Link to="/studio" className="btn btn-dark px-6 py-3 text-[15px]">Open the studio →</Link>
@@ -34,10 +34,10 @@ export function Landing() {
           <Mochi size={260} className="relative" />
           <Float cls="left-0 top-6 -rotate-6"><b className="block">Near-duplicates grouped</b><span className="text-muted">One best frame per burst</span></Float>
           <Float cls="right-0 top-14 rotate-3"><b className="block">Blur flagged, you decide</b><span className="text-muted">Never auto-deleted</span></Float>
-          <Float cls="bottom-2 left-12 rotate-2 bg-coral-soft"><b className="block text-coral-dark">$0.10 per exported photo</b><span className="text-muted">Failures are free</span></Float>
+          <Float cls="bottom-2 left-12 rotate-2 bg-coral-soft"><b className="block text-coral-dark">$0.05 per exported photo</b><span className="text-muted">Failures are free</span></Float>
         </div>
         <ul className="mx-auto mt-6 flex max-w-md flex-col gap-2 md:hidden">
-          {["Near-duplicates grouped", "Blur flagged, you decide", "$0.10 per exported photo"].map((x) => <li key={x} className="rounded-[16px] border border-white bg-white/90 px-4 py-2 text-sm shadow-soft">{x}</li>)}
+          {["Near-duplicates grouped", "Blur flagged, you decide", "$0.05 per exported photo"].map((x) => <li key={x} className="rounded-[16px] border border-white bg-white/90 px-4 py-2 text-sm shadow-soft">{x}</li>)}
         </ul>
       </section>
 
@@ -62,7 +62,7 @@ export function Landing() {
         <Reveal>
           <div className="card grid gap-8 p-8 shadow-big md:grid-cols-2 md:p-12">
             <div>
-              <p className="font-display text-[clamp(72px,12vw,128px)]">$0.10</p>
+              <p className="font-display text-[clamp(72px,12vw,128px)]">$0.05</p>
               <p className="text-xl">per approved photo that is successfully exported.</p>
               <p className="mt-4 text-sm text-muted">Sandbox pricing, billed monthly in arrears through Stripe usage-based billing. UK VAT, where applicable, is added by Stripe.</p>
               <Link to="/studio" className="btn btn-dark mt-6">Open the studio</Link>
