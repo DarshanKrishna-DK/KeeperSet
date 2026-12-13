@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 260" width="1200" height="260" role="img" aria-label="KeeperSet: keep the keepers, pay for what you deliver">
+  <style>
+    .t{font-family:Georgia,serif}
+    .s{font-family:Arial,Helvetica,sans-serif}
+    @keyframes drift{0%{transform:translateX(0)}50%{transform:translateX(18px)}100%{transform:translateX(0)}}
+    @keyframes pop{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+    @keyframes rise{0%{opacity:0;transform:translateY(14px)}100%{opacity:1;transform:translateY(0)}}
+    .f1{animation:drift 7s ease-in-out infinite}
+    .f2{animation:drift 9s ease-in-out infinite reverse}
+    .dot{transform-box:fill-box;transform-origin:center;animation:pop 2.4s ease-in-out infinite}
+    .h{animation:rise 1.2s ease-out both}
+    .h2{animation:rise 1.2s ease-out .4s both}
+  </style>
+  <rect width="1200" height="260" fill="#111110"/>
+  <g class="f1" opacity="0.9">
+    <rect x="80" y="40" width="150" height="100" rx="10" fill="#F0EEEA" opacity="0.10"/>
+    <rect x="96" y="56" width="118" height="68" rx="6" fill="#F0EEEA" opacity="0.14"/>
+    <rect x="930" y="150" width="170" height="90" rx="10" fill="#F0EEEA" opacity="0.10"/>
+  </g>
+  <g class="f2">
+    <rect x="300" y="170" width="120" height="70" rx="8" fill="#FF5A3C" opacity="0.22"/>
+    <rect x="860" y="30" width="130" height="80" rx="8" fill="#FF5A3C" opacity="0.18"/>
+  </g>
+  <circle class="dot" cx="1080" cy="70" r="14" fill="#FF5A3C"/>
+  <circle class="dot" cx="130" cy="200" r="9" fill="#FF5A3C" style="animation-delay:.8s"/>
+  <text class="t h" x="600" y="125" text-anchor="middle" font-size="76" fill="#F0EEEA">Keeper<tspan fill="#FF5A3C">Set</tspan></text>
+  <text class="s h2" x="600" y="178" text-anchor="middle" font-size="24" fill="#F0EEEA" opacity="0.85" letter-spacing="1">Keep the keepers. Pay for what you deliver.</text>
+</svg>
