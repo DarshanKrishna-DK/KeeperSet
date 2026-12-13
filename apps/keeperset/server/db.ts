@@ -18,6 +18,9 @@ export function openDb(file = path.join(DATA_DIR, "keeperset.db")): DB {
   const db = new DatabaseSync(file);
   db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
   db.exec(SCHEMA);
+  // Additive migrations for databases created by earlier builds.
+  const photoCols = (db.prepare("PRAGMA table_info(photos)").all() as { name: string }[]).map((c) => c.name);
+  if (!photoCols.includes("captured_at")) db.exec("ALTER TABLE photos ADD COLUMN captured_at INTEGER");
   return db;
 }
 

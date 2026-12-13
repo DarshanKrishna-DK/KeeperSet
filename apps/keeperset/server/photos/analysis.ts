@@ -11,6 +11,9 @@ import { adjustFromIntents } from "./looks.ts";
 const MODEL_ID = "Xenova/clip-vit-base-patch32";
 export const CLIP_SIM_THRESHOLD = Number(process.env.CLIP_SIM_THRESHOLD ?? 0.97);
 export const DHASH_MAX_DISTANCE = 10;
+// Handheld bursts: frames shot seconds apart with a slight pan score about 0.89 to 0.93, distinct scenes below 0.85.
+export const BURST_MAX_SECONDS = Number(process.env.BURST_MAX_SECONDS ?? 10);
+export const BURST_SIM_THRESHOLD = Number(process.env.BURST_SIM_THRESHOLD ?? 0.86);
 
 // ---------- CLIP (Transformers.js) ----------
 type ModelState = { status: "idle" | "loading" | "ready" | "failed"; promise?: Promise<void>; model?: any; processor?: any; RawImage?: any; error?: string };
@@ -80,8 +83,22 @@ function readEmbedding(sourceKey: string): Float32Array | null {
 }
 
 // ---------- per-photo features ----------
+/** EXIF capture time as seconds (camera-local clock; only differences are used). Null when absent. */
+export async function captureTime(file: string): Promise<number | null> {
+  try {
+    const { exif } = await sharp(file, { failOn: "none" }).metadata();
+    if (!exif) return null;
+    const m = exif.toString("latin1").match(/(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/);
+    if (!m) return null;
+    const t = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) / 1000;
+    return Number.isFinite(t) && +m[1] > 1990 ? t : null;
+  } catch {
+    return null;
+  }
+}
+
 export interface Features {
-  dhash: string; sharpness: number; exposure: number; auto: { exposure: number; warmth: number };
+  dhash: string; sharpness: number; exposure: number; auto: { exposure: number; warmth: number }; capturedAt: number | null;
 }
 
 export async function computeFeatures(file: string, sourceKey: string): Promise<Features> {
@@ -132,7 +149,7 @@ export async function computeFeatures(file: string, sourceKey: string): Promise<
     const v = await embed(data, w, h);
     if (v) fs.writeFileSync(embedFile(sourceKey), Buffer.from(v.buffer, v.byteOffset, v.byteLength));
   }
-  return { dhash, sharpness, exposure, auto };
+  return { dhash, sharpness, exposure, auto, capturedAt: await captureTime(file) };
 }
 
 // ---------- grouping + suggestions ----------
@@ -151,7 +168,7 @@ const dot = (a: Float32Array, b: Float32Array) => {
 };
 
 export interface AnalyzedPhoto {
-  id: string; source_key: string; filename: string; dhash: string; sharpness: number; exposure: number;
+  id: string; source_key: string; filename: string; dhash: string; sharpness: number; exposure: number; captured_at?: number | null;
 }
 export interface Verdict {
   id: string; blur: boolean; groupId: string | null; groupRank: number | null; suggestion: "keep" | "reject"; reasons: string[]; rating: number;
@@ -175,11 +192,17 @@ export function decide(eventId: string, photos: AnalyzedPhoto[], embeddings: Map
     const a = embeddings.get(sorted[i].id), b = embeddings.get(sorted[j].id);
     return a && b ? dot(a, b) : null;
   };
+  const gap = (i: number, j: number) => {
+    const a = sorted[i].captured_at, b = sorted[j].captured_at;
+    return a != null && b != null ? Math.abs(a - b) : null;
+  };
   for (let i = 0; i < n; i++) {
     for (let j = i + 1; j < Math.min(n, i + 1 + window); j++) {
       const hd = hamming(sorted[i].dhash, sorted[j].dhash);
       const s = sim(i, j);
-      if (hd <= DHASH_MAX_DISTANCE || (s !== null && s >= CLIP_SIM_THRESHOLD)) union(i, j);
+      const dt = gap(i, j);
+      const burst = s !== null && dt !== null && dt <= BURST_MAX_SECONDS && s >= BURST_SIM_THRESHOLD;
+      if (hd <= DHASH_MAX_DISTANCE || (s !== null && s >= CLIP_SIM_THRESHOLD) || burst) union(i, j);
     }
   }
   const members = new Map<number, number[]>();
@@ -215,7 +238,9 @@ export function decide(eventId: string, photos: AnalyzedPhoto[], embeddings: Map
           const pi = idxs.find((i) => sorted[i].id === p.id)!;
           const s = sim(bi, pi);
           const hd = hamming(best.dhash, p.dhash);
-          const evidence = s !== null ? `CLIP similarity ${s.toFixed(2)}, perceptual distance ${hd}/64` : `perceptual distance ${hd}/64`;
+          const dt = gap(bi, pi);
+          const when = dt !== null && dt <= 60 ? `, ${dt} s apart` : "";
+          const evidence = s !== null ? `CLIP similarity ${s.toFixed(2)}, perceptual distance ${hd}/64${when}` : `perceptual distance ${hd}/64${when}`;
           reasons.push(`Weaker frame in burst of ${grp.length}`);
           reasons.push(`Near-duplicate of ${best.filename} (${evidence})`);
         }
@@ -259,16 +284,16 @@ export function queueAnalysis(db: DB, eventId: string): void {
 async function runOnce(db: DB, eventId: string): Promise<void> {
   const todo = db.prepare("SELECT id, source_key, original_path FROM photos WHERE event_id = ? AND analyzed_at IS NULL ORDER BY filename, id").all(eventId) as Row[];
   let next = 0;
-  const upd = db.prepare("UPDATE photos SET analyzed_at = ?, dhash = ?, sharpness = ?, exposure = ?, auto_json = ? WHERE id = ?");
+  const upd = db.prepare("UPDATE photos SET analyzed_at = ?, dhash = ?, sharpness = ?, exposure = ?, auto_json = ?, captured_at = ? WHERE id = ?");
   const worker = async () => {
     while (next < todo.length) {
       const p = todo[next++];
       try {
         const f = await computeFeatures(p.original_path, p.source_key);
-        upd.run(new Date().toISOString(), f.dhash, f.sharpness, f.exposure, JSON.stringify(f.auto), p.id);
+        upd.run(new Date().toISOString(), f.dhash, f.sharpness, f.exposure, JSON.stringify(f.auto), f.capturedAt, p.id);
       } catch (err) {
         console.error(`[photos] cannot analyze ${p.original_path}:`, (err as Error).message);
-        upd.run(new Date().toISOString(), "0000000000000000", 0, 0.5, null, p.id); // unreadable: still marked so the event completes
+        upd.run(new Date().toISOString(), "0000000000000000", 0, 0.5, null, null, p.id); // unreadable: still marked so the event completes
       }
       await yieldLoop();
     }
@@ -278,7 +303,7 @@ async function runOnce(db: DB, eventId: string): Promise<void> {
 }
 
 export function finalizeEvent(db: DB, eventId: string): void {
-  const rows = db.prepare("SELECT id, source_key, filename, dhash, sharpness, exposure FROM photos WHERE event_id = ? AND analyzed_at IS NOT NULL").all(eventId) as unknown as AnalyzedPhoto[];
+  const rows = db.prepare("SELECT id, source_key, filename, dhash, sharpness, exposure, captured_at FROM photos WHERE event_id = ? AND analyzed_at IS NOT NULL").all(eventId) as unknown as AnalyzedPhoto[];
   const emb = new Map<string, Float32Array>();
   if (modelEnabled() && ms.status === "ready") {
     for (const r of rows) {
